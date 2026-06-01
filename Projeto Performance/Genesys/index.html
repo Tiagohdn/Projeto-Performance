@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Painel Genesys — Desempenho por analista</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="hero__text">
+        <p class="eyebrow">Relatório de fila</p>
+        <h1>Indicadores por analista</h1>
+        <p class="lede">
+          Importe os CSV do Genesys: <strong>detalhes das interações da fila</strong> e/ou
+          <strong>detalhes do agente da fila</strong>. Pode selecionar os dois de uma vez.
+          Tudo é processado no seu navegador.
+        </p>
+      </div>
+      <div class="hero__actions">
+        <label class="upload" for="csv-input">
+          <input id="csv-input" type="file" accept=".csv,text/csv" multiple hidden />
+          <span class="upload__icon" aria-hidden="true">⬆</span>
+          <span class="upload__label">Selecionar CSV (um ou vários)</span>
+          <span class="upload__hint">interações da fila e/ou agente da fila · ou arraste abaixo</span>
+        </label>
+        <button type="button" class="btn btn--ghost" id="btn-sample" hidden>
+          Carregar relatórios do projeto
+        </button>
+      </div>
+    </header>
+
+    <section class="dropzone" id="dropzone" tabindex="0" aria-label="Área para soltar arquivo CSV">
+      <p>Solte aqui um ou mais ficheiros <strong>.csv</strong> (interações e/ou agente da fila)</p>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <nav
+      class="view-toolbar"
+      id="view-toolbar"
+      hidden
+      aria-label="Agrupar resultados das interações"
+    >
+      <span class="view-toolbar__label">Visualizar</span>
+      <div class="view-toolbar__tabs" role="tablist">
+        <button type="button" class="view-tab" role="tab" data-view="all" aria-selected="true">
+          Visão geral
+        </button>
+        <button type="button" class="view-tab" role="tab" data-view="day" aria-selected="false">
+          Por dia
+        </button>
+        <button type="button" class="view-tab" role="tab" data-view="week" aria-selected="false">
+          Por semana
+        </button>
+      </div>
+      <div class="view-toolbar__date" id="date-filter-wrap" hidden>
+        <label class="view-toolbar__date-label" for="date-filter">Data</label>
+        <select id="date-filter" class="date-filter-select" aria-label="Filtrar interações por data">
+          <option value="">Todas as datas</option>
+        </select>
+      </div>
+      <p class="view-toolbar__hint" id="view-toolbar-hint" hidden>
+        Por dia ou por semana: métricas calculadas só a partir das interações. O resumo «agente da fila»
+        do CSV completo fica oculto nestas vistas. Em «Data», escolha um dia para filtrar; em «Por semana»,
+        esse dia define a semana (segunda a domingo) mostrada.
+      </p>
+    </nav>
+
+    <section id="summary" class="summary" hidden></section>
+
+    <section id="missed-calls" class="missed-calls" hidden aria-label="Horário das ligações perdidas"></section>
+
+    <section id="ranking" class="ranking" hidden>
+      <h2 id="ranking-title" class="ranking__title">Volume por analista (interações e/ou atendidas)</h2>
+      <div class="ranking__bars" id="ranking-bars"></div>
+    </section>
+
+    <section id="analysts" class="analysts" hidden></section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

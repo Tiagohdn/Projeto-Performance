@@ -1,0 +1,3387 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Performance IT Retail</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #e8eaf6 0%, #f3e5f5 100%);
+            min-height: 100vh;
+            padding: 10px;
+            margin: 0;
+        }
+
+        .container {
+            max-width: 100%;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 1.8em;
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .header p {
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin: 5px 0 0 0;
+        }
+
+        .content {
+            padding: 20px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .dashboard-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border: 1px solid #e0e0e0;
+        }
+
+        .dashboard-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .dashboard-card.half-width {
+            grid-column: span 1;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .card-title {
+            font-size: 1.1em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin: 0;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 10px;
+        }
+
+        .chart-container.large {
+            height: 400px;
+        }
+
+        .chart-container.small {
+            height: 250px;
+        }
+
+        .kpi-card {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .kpi-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .kpi-label {
+            font-size: 0.9em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .kpi-change {
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .kpi-change.positive {
+            color: #27ae60;
+        }
+
+        .kpi-change.negative {
+            color: #e74c3c;
+        }
+
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            margin-bottom: 30px;
+        }
+
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: translateY(-2px);
+        }
+
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+            color: #667eea;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            box-shadow: 0 5px 15px rgba(108, 117, 125, 0.4);
+        }
+
+        .info-panel {
+            background: #f8f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: none;
+        }
+
+        .info-panel.show {
+            display: block;
+        }
+
+        .info-item {
+            margin: 10px 0;
+            font-size: 1em;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        tr:hover {
+            background: #f8f9ff;
+        }
+
+        .actions {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .error.show {
+            display: block;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .report-panel {
+            background: #f8f9ff;
+            border-radius: 15px;
+            padding: 30px;
+            margin: 30px 0;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .analyst-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            border-left: 5px solid #667eea;
+        }
+
+        .analyst-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .analyst-name {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .analyst-count {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        .chamados-list {
+            margin-top: 15px;
+        }
+
+        .chamado-item {
+            background: #f8f9ff;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .lojas-section {
+            margin-top: 15px;
+        }
+
+        .lojas-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .loja-tag {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.9em;
+        }
+
+        .temas-por-analista-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 20px;
+        }
+
+        .tema-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            margin: 6px 0;
+            background: #f8f9ff;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            gap: 12px;
+        }
+
+        .tema-item .tema-texto {
+            flex: 1;
+            font-size: 0.95em;
+            color: #2c3e50;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tema-item .tema-count {
+            flex-shrink: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+
+        .temas-analista-card .temas-list {
+            max-height: 320px;
+            overflow-y: auto;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .summary-value {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .summary-label {
+            font-size: 1em;
+            opacity: 0.9;
+        }
+
+        .filters-panel {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            border: 1px solid #e0e0e0;
+        }
+
+        .filters-panel h3 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 1.1em;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .filter-group label {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .filter-select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9em;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            min-width: 200px;
+            transition: all 0.2s;
+        }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.1);
+        }
+
+        .filter-select:hover {
+            border-color: #667eea;
+        }
+
+        .analyst-checkboxes-wrap {
+            width: 100%;
+            margin-top: 10px;
+        }
+        .analyst-checkboxes-wrap .section-label {
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .analyst-checkboxes-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 6px 16px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+        }
+        .analyst-cb-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+        .analyst-cb-item input {
+            cursor: pointer;
+        }
+        .analyst-checkboxes-actions {
+            margin-top: 8px;
+            display: flex;
+            gap: 8px;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 30px;
+            padding: 20px;
+        }
+
+        .pagination-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pagination-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .pagination-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .pagination-info {
+            padding: 10px 20px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .pagination-numbers {
+            display: flex;
+            gap: 5px;
+        }
+
+        .page-number {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .page-number:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .page-number.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .analyst-table-wrap { overflow-x: auto; }
+        .analyst-count-table { width: 100%; border-collapse: collapse; }
+        .analyst-count-table th, .analyst-count-table td { padding: 10px 14px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+        .analyst-count-table th { background: #f8f9fa; font-weight: 600; color: #2c3e50; }
+        .sortable-th { cursor: pointer; user-select: none; }
+        .sortable-th:hover { background: #e9ecef !important; }
+        .analyst-count-table tbody tr:hover { background: #f8f9ff; }
+
+        .week-filters { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 15px; align-items: flex-end; }
+        .comparison-desc { color: #555; font-size: 0.95em; margin-bottom: 15px; }
+        .variation-panel { display: none; flex-direction: column; gap: 10px; padding: 16px; background: #f8f9ff; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e0e4f0; }
+        .variation-panel.show { display: flex; }
+        .variation-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .variation-row .variation-label { font-weight: 600; color: #2c3e50; }
+        .variation-row .variation-value { font-size: 1.4em; font-weight: 700; color: #667eea; }
+        .variation-row .variation-unit { font-size: 0.9em; color: #666; }
+        .variation-row.variation-delta { margin-top: 6px; padding-top: 12px; border-top: 1px solid #e0e4f0; }
+        .variation-row.variation-delta .variation-value.positive { color: #2ecc71; }
+        .variation-row.variation-delta .variation-value.negative { color: #e74c3c; }
+        .variation-pct { font-size: 0.95em; margin-left: 6px; color: #555; }
+
+        .top10-period-toggle { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; flex-wrap: wrap; }
+        .top10-period-toggle .toggle-label { font-weight: 600; color: #2c3e50; }
+        .toggle-buttons { display: flex; gap: 8px; }
+        .toggle-btn { padding: 10px 20px; border: 2px solid #e0e0e0; border-radius: 8px; background: #fff; cursor: pointer; font-weight: 500; color: #555; transition: all 0.2s; }
+        .toggle-btn:hover { border-color: #667eea; color: #667eea; }
+        .toggle-btn.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-color: #667eea; color: #fff; }
+        .top10-filters { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 15px; align-items: flex-end; }
+
+        .unified-section {
+            margin: 24px 0;
+            padding: 20px;
+            border: 1px solid #e0e0e0;
+            border-radius: 12px;
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .unified-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .unified-section-title {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 1.25em;
+        }
+
+        .unified-section-desc {
+            margin: 6px 0 0;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .genesys-upload {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            min-width: 260px;
+            padding: 14px 18px;
+            border: 2px dashed #667eea;
+            border-radius: 10px;
+            background: #f8f9ff;
+            color: #2c3e50;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .genesys-upload:hover,
+        .genesys-upload.dragover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+            transform: translateY(-1px);
+        }
+
+        .genesys-upload strong {
+            color: #667eea;
+        }
+
+        .genesys-status {
+            min-height: 22px;
+            margin: 8px 0 16px;
+            color: #666;
+            font-size: 0.92em;
+        }
+
+        .genesys-status.error {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        .genesys-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
+
+        .genesys-view-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+            padding: 12px;
+            border: 1px solid #e8e8e8;
+            border-radius: 10px;
+            background: #fafbff;
+        }
+
+        .genesys-view-toolbar label {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .genesys-view-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .genesys-view-btn {
+            padding: 8px 14px;
+            border: 1px solid #d8dce8;
+            border-radius: 999px;
+            background: #fff;
+            color: #555;
+            cursor: pointer;
+            font: inherit;
+            transition: all 0.2s;
+        }
+
+        .genesys-view-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .genesys-view-btn.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .genesys-period-select {
+            min-width: 220px;
+            padding: 8px 12px;
+            border: 1px solid #d8dce8;
+            border-radius: 8px;
+            background: #fff;
+            color: #333;
+        }
+
+        .genesys-kpi {
+            padding: 16px;
+            border: 1px solid #e8e8e8;
+            border-radius: 10px;
+            background: #fafbff;
+            text-align: center;
+        }
+
+        .genesys-kpi-value {
+            font-size: 2em;
+            font-weight: 700;
+            color: #667eea;
+            line-height: 1.1;
+        }
+
+        .genesys-kpi-label {
+            margin-top: 6px;
+            color: #666;
+            font-size: 0.82em;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .genesys-table-wrap {
+            overflow-x: auto;
+        }
+
+        .genesys-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.92em;
+        }
+
+        .genesys-table th,
+        .genesys-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e0e0e0;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .genesys-table th {
+            background: #f5f6fa;
+            color: #2c3e50;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Painel Performance IT Retail</h1>
+            <p>Visão unificada de atendimentos de chamados e ligações</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📁</div>
+                <div class="upload-text">Arraste e solte sua planilha aqui</div>
+                <div class="upload-hint">ou clique para selecionar um arquivo</div>
+                <input type="file" id="fileInput" accept=".xlsx,.xls" />
+            </div>
+
+            <div class="error" id="errorMessage"></div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Processando planilha...</p>
+            </div>
+
+            <div class="info-panel" id="infoPanel">
+                <h3 style="margin-bottom: 15px; color: #667eea;">📋 Informações da Planilha</h3>
+                <div class="info-item">
+                    <span class="info-label">Nome do arquivo:</span>
+                    <span id="fileName"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Número de abas:</span>
+                    <span id="sheetCount"></span>
+                </div>
+                <div class="info-item">
+                    <span class="info-label">Aba atual:</span>
+                    <span id="currentSheet"></span>
+                </div>
+            </div>
+
+            <div class="stats" id="stats" style="display: none;">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalRows">0</div>
+                    <div class="stat-label">Total de Linhas</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalCols">0</div>
+                    <div class="stat-label">Total de Colunas</div>
+                </div>
+            </div>
+
+            <div class="actions" id="actions" style="display: none;">
+                <select id="sheetSelector" class="btn" style="padding: 12px 20px; margin-right: 10px;">
+                    <option value="">Selecione uma aba</option>
+                </select>
+                <label style="display: inline-flex; align-items: center; gap: 8px; margin-right: 12px;">
+                    <input type="checkbox" id="chkGrupoOriginal" checked>
+                    <span>Incluir apenas linhas com "Grupo Original" preenchido</span>
+                </label>
+                <button class="btn" onclick="analyzeChamados()">📊 Analisar Chamados por Analista</button>
+                <button class="btn btn-secondary" onclick="exportToJSON()">Exportar para JSON</button>
+                <button class="btn btn-secondary" onclick="exportToCSV()">Exportar para CSV</button>
+            </div>
+
+            <section class="unified-section" id="genesysPanel">
+                <div class="unified-section-header">
+                    <div>
+                        <h2 class="unified-section-title">Painel unificado — Ligações Genesys</h2>
+                        <p class="unified-section-desc">
+                            Importe os CSVs do Genesys para visualizar, junto ao painel de chamados, os atendimentos de ligações por analista.
+                            Aceita "Detalhes das interações da fila" e/ou "Detalhes do agente da fila".
+                        </p>
+                    </div>
+                    <label class="genesys-upload" id="genesysUploadArea" for="genesysCsvInput">
+                        <strong>Selecionar CSV Genesys</strong>
+                        <span>um ou vários arquivos .csv</span>
+                        <input id="genesysCsvInput" type="file" accept=".csv,text/csv" multiple hidden>
+                    </label>
+                </div>
+                <div class="genesys-status" id="genesysStatus">Importe os CSVs do Genesys para carregar a visão de ligações.</div>
+                <div id="genesysDashboard" style="display: none;">
+                    <div class="genesys-view-toolbar" id="genesysViewToolbar" style="display: none;">
+                        <label>Visualizar:</label>
+                        <div class="genesys-view-actions" role="group" aria-label="Visualização do Genesys">
+                            <button type="button" class="genesys-view-btn active" data-genesys-view="all">Visão geral</button>
+                            <button type="button" class="genesys-view-btn" data-genesys-view="day">Por dia</button>
+                            <button type="button" class="genesys-view-btn" data-genesys-view="week">Por semana</button>
+                        </div>
+                        <select id="genesysPeriodSelect" class="genesys-period-select" style="display: none;" aria-label="Selecionar período Genesys">
+                            <option value="">Todos os períodos</option>
+                        </select>
+                    </div>
+                    <div class="genesys-kpi-grid">
+                        <div class="genesys-kpi">
+                            <div class="genesys-kpi-value" id="genesysKpiInteracoes">0</div>
+                            <div class="genesys-kpi-label">Interações</div>
+                        </div>
+                        <div class="genesys-kpi">
+                            <div class="genesys-kpi-value" id="genesysKpiAtendidas">0</div>
+                            <div class="genesys-kpi-label">Atendidas</div>
+                        </div>
+                        <div class="genesys-kpi">
+                            <div class="genesys-kpi-value" id="genesysKpiPerdidas">0</div>
+                            <div class="genesys-kpi-label">Ligações perdidas</div>
+                        </div>
+                        <div class="genesys-kpi">
+                            <div class="genesys-kpi-value" id="genesysKpiAnalistas">0</div>
+                            <div class="genesys-kpi-label">Analistas</div>
+                        </div>
+                        <div class="genesys-kpi">
+                            <div class="genesys-kpi-value" id="genesysKpiDuracaoMedia">—</div>
+                            <div class="genesys-kpi-label">Duração média</div>
+                        </div>
+                    </div>
+                    <div class="card-header">
+                        <h3 class="card-title">Atendimentos de ligações por analista</h3>
+                    </div>
+                    <div class="genesys-table-wrap">
+                        <table class="genesys-table">
+                            <thead>
+                                <tr>
+                                    <th>Analista</th>
+                                    <th>Interações</th>
+                                    <th>Atendidas</th>
+                                    <th>Perdidas</th>
+                                    <th>Duração média</th>
+                                    <th>MOS médio</th>
+                                </tr>
+                            </thead>
+                            <tbody id="genesysAnalystBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <div class="report-panel" id="reportPanel" style="display: none;">
+                <div class="filters-panel" id="filtersPanel">
+                    <h3>🔍 Filtros</h3>
+                    <div id="filterInfo" style="width: 100%; padding: 10px; background: #e3f2fd; border-radius: 5px; margin-bottom: 10px; color: #1976d2; font-size: 0.9em; display: none;">
+                        <strong>ℹ️ Filtro Ativo:</strong> <span id="filterInfoText"></span>
+                    </div>
+                    <div class="filter-group" style="flex-wrap: wrap; align-items: flex-start;">
+                        <label for="analystFilter">Analista (filtro rápido):</label>
+                        <select id="analystFilter" class="filter-select" onchange="applyAnalystFilterFromSelect(); updateAllVisualizations();">
+                            <option value="">Todos os Analistas</option>
+                        </select>
+                    </div>
+                    <div class="analyst-checkboxes-wrap">
+                        <span class="section-label">Selecionar analistas a visualizar:</span>
+                        <div id="analystCheckboxes" class="analyst-checkboxes-list"></div>
+                        <div class="analyst-checkboxes-actions">
+                            <button type="button" class="btn btn-secondary" onclick="selectAllAnalysts(true)" style="margin: 0; padding: 6px 12px; font-size: 0.85em;">Marcar todos</button>
+                            <button type="button" class="btn btn-secondary" onclick="selectAllAnalysts(false)" style="margin: 0; padding: 6px 12px; font-size: 0.85em;">Desmarcar todos</button>
+                        </div>
+                    </div>
+                    <div class="filter-group">
+                        <label for="lojaFilter">Loja:</label>
+                        <select id="lojaFilter" class="filter-select" onchange="updateAllVisualizations()">
+                            <option value="">Todas as Lojas</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <button class="btn btn-secondary" onclick="clearFilters()" style="margin: 0; padding: 8px 15px; font-size: 0.9em;">Limpar Filtros</button>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="dashboard-grid" id="kpiCards">
+                    <div class="dashboard-card kpi-card">
+                        <div class="kpi-label" id="kpiTotalChamadosLabel">Chamados Atendidos pelos Analistas</div>
+                        <div class="kpi-value" id="kpiTotalChamados">0</div>
+                    </div>
+                    <div class="dashboard-card kpi-card">
+                        <div class="kpi-label">Total de Analistas</div>
+                        <div class="kpi-value" id="kpiTotalAnalistas">0</div>
+                    </div>
+                    <div class="dashboard-card kpi-card">
+                        <div class="kpi-label">Total de Lojas</div>
+                        <div class="kpi-value" id="kpiTotalLojas">0</div>
+                    </div>
+                    <div class="dashboard-card kpi-card">
+                        <div class="kpi-label">Média por Analista</div>
+                        <div class="kpi-value" id="kpiMediaAnalista">0</div>
+                    </div>
+                    <div class="dashboard-card kpi-card" id="kpiCardChamadosEmFila" role="button" tabindex="0" title="Clique para exibir quantidade por tema (Resumo)" style="cursor: pointer;">
+                        <div class="kpi-label">Chamados em fila (T.I. FR)</div>
+                        <div class="kpi-value" id="kpiChamadosEmFila">0</div>
+                    </div>
+                    <div class="dashboard-card kpi-card" id="kpiCardChamadosReabertos" role="button" tabindex="0" title="Clique para exibir quantidade por analista" style="cursor: pointer;">
+                        <div class="kpi-label">Chamados reabertos</div>
+                        <div class="kpi-value" id="kpiChamadosReabertos">0</div>
+                    </div>
+                </div>
+
+                <!-- Painel: Chamados reabertos por analista (exibido ao clicar no KPI) -->
+                <div class="dashboard-grid" id="painelReabertosPorAnalistaWrap" style="display: none;">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Chamados reabertos por analista</h3>
+                        </div>
+                        <p class="comparison-desc" style="margin: 0 20px 10px;">Quantidade de chamados reabertos (Data Última Reabertura preenchida) por analista selecionado. Clique no nome do analista para ver a evolução.</p>
+                        <div class="analyst-table-wrap" style="margin: 0 20px 20px;">
+                            <table class="analyst-count-table" id="reabertosPorAnalistaTable">
+                                <thead><tr><th>Analista</th><th>Chamados reabertos</th></tr></thead>
+                                <tbody id="reabertosPorAnalistaBody"></tbody>
+                            </table>
+                        </div>
+                        <div id="reabertosEvolucaoWrap" style="display: none; margin: 0 20px 20px;">
+                            <p class="comparison-desc" id="reabertosEvolucaoTitle" style="margin: 0 0 8px;">Evolucao de chamados reabertos</p>
+                            <div class="chart-container" style="height: 320px;">
+                                <canvas id="chartReabertosEvolucaoAnalista"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel: Chamados na fila (T.I. FR) por tema Resumo (exibido ao clicar no KPI) -->
+                <div class="dashboard-grid" id="painelFilaTIFRPorResumoWrap" style="display: none;">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Chamados na fila (T.I. FR) por tema (Resumo)</h3>
+                        </div>
+                        <p class="comparison-desc" style="margin: 0 20px 10px;">Quantidade de chamados na fila do T.I. FR por valor da coluna "Resumo".</p>
+                        <div class="analyst-table-wrap" style="margin: 0 20px 20px;">
+                            <table class="analyst-count-table" id="totalPorResumoFilaTable">
+                                <thead><tr><th>Tema (Resumo)</th><th>Total de chamados</th></tr></thead>
+                                <tbody id="totalPorResumoFilaBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Painel: Aguardando atendimento — Data Última ação vs Data Abertura -->
+                <div class="dashboard-grid" id="painelAguardandoSemInteracaoDiaAberturaWrap">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Aguardando atendimento — Data Última ação × Data Abertura</h3>
+                        </div>
+                        <p class="comparison-desc" style="margin: 0 20px 10px;">Exibe chamados com status <strong>Aguardando atendimento</strong>. A coluna <strong>Comparação</strong> indica se a <strong>Data Última ação</strong> (data e hora) é igual, anterior ou posterior à <strong>Data Abertura</strong> (data e hora), quando ambas puderem ser interpretadas.</p>
+                        <div style="margin: 0 20px 24px; text-align: center;">
+                            <div class="kpi-value" id="kpiAguardandoSemInteracaoDiaAbertura" style="font-size: 2.2em;">0</div>
+                            <div class="comparison-desc" style="margin-top: 8px;">Total de chamados (filtros de analista e loja aplicados)</div>
+                        </div>
+                        <div class="analyst-table-wrap" style="margin: 0 20px 20px;">
+                            <table class="analyst-count-table" id="aguardandoSemInteracaoDiaAberturaTable">
+                                <thead><tr>
+                                    <th>Chamado</th>
+                                    <th>Data Abertura</th>
+                                    <th>Data Última ação</th>
+                                    <th>Comparação</th>
+                                </tr></thead>
+                                <tbody id="aguardandoSemInteracaoDiaAberturaBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela: Chamados por Analista (apenas analistas que atendem) -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Chamados atendidos por analista</h3>
+                        </div>
+                        <div class="analyst-table-wrap">
+                            <table class="analyst-count-table" id="analystCountTable">
+                                <thead><tr>
+                                    <th id="thAnalista" class="sortable-th" data-sort="analista" title="Clique para ordenar">Analista</th>
+                                    <th id="thQuantidade" class="sortable-th" data-sort="quantidade" title="Clique para ordenar">Quantidade</th>
+                                    <th id="thNaFila" class="sortable-th" data-sort="naFila" title="Clique para ordenar">Na fila</th>
+                                </tr></thead>
+                                <tbody id="analystCountBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráficos -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card half-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Chamados por Analista (gráfico)</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="chartAnalistas"></canvas>
+                        </div>
+                    </div>
+                    <div class="dashboard-card half-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Distribuição de Chamados</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="chartPizza"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Temas mais atendidos por analista (coluna Resumo) -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Temas mais atendidos por analista</h3>
+                        </div>
+                        <p class="comparison-desc">Resumos (coluna Resumo) mais atendidos por cada analista — identifique em quais temas cada um mais atua.</p>
+                        <div id="temasPorAnalistaContainer" class="temas-por-analista-grid"></div>
+                    </div>
+                </div>
+
+                <!-- Top 10 chamados - Comparação semanal ou mensal -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Top 10 chamados (Resumo) — comparar semanal ou mensal</h3>
+                        </div>
+                        <p class="comparison-desc">Escolha o tipo de comparação e dois períodos para ver a variação dos top 10 resumos.</p>
+                        <div class="top10-period-toggle">
+                            <label class="toggle-label">Comparar por:</label>
+                            <div class="toggle-buttons">
+                                <button type="button" class="toggle-btn active" id="btnTop10Semanal" onclick="setTop10Mode('semanal')">Semanal</button>
+                                <button type="button" class="toggle-btn" id="btnTop10Mensal" onclick="setTop10Mode('mensal')">Mensal</button>
+                            </div>
+                        </div>
+                        <div class="top10-filters top10-week-filters" id="top10WeekFilters">
+                            <div class="filter-group">
+                                <label for="weekTopResumo1">Semana 1:</label>
+                                <select id="weekTopResumo1" class="filter-select" onchange="updateTopResumo(getFilteredData())">
+                                    <option value="">Selecione a 1ª semana</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="weekTopResumo2">Semana 2:</label>
+                                <select id="weekTopResumo2" class="filter-select" onchange="updateTopResumo(getFilteredData())">
+                                    <option value="">Selecione a 2ª semana</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="top10-filters top10-month-filters" id="top10MonthFilters" style="display: none;">
+                            <div class="filter-group">
+                                <label for="monthTopResumo1">Mês 1:</label>
+                                <select id="monthTopResumo1" class="filter-select" onchange="updateTopResumo(getFilteredData())">
+                                    <option value="">Selecione o 1º mês</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="monthTopResumo2">Mês 2:</label>
+                                <select id="monthTopResumo2" class="filter-select" onchange="updateTopResumo(getFilteredData())">
+                                    <option value="">Selecione o 2º mês</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="chart-container large">
+                            <canvas id="chartTopResumoSemana"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Selecionar e comparar duas semanas -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Selecionar e comparar duas semanas</h3>
+                        </div>
+                        <p class="comparison-desc">Análise Semanal de Chamados e Atendimentos</p>
+                        <div class="week-filters">
+                            <div class="filter-group">
+                                <label for="week1Select">Semana 1:</label>
+                                <select id="week1Select" class="filter-select" onchange="updateComparacaoSemanas()">
+                                    <option value="">Selecione a 1ª semana</option>
+                                </select>
+                            </div>
+                            <div class="filter-group">
+                                <label for="week2Select">Semana 2:</label>
+                                <select id="week2Select" class="filter-select" onchange="updateComparacaoSemanas()">
+                                    <option value="">Selecione a 2ª semana</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="variation-panel" id="variationPanel">
+                            <div class="variation-row">
+                                <span class="variation-label" id="variationLabel1">—</span>
+                                <span class="variation-value" id="variationValue1">0</span>
+                                <span class="variation-unit">chamados</span>
+                            </div>
+                            <div class="variation-row">
+                                <span class="variation-label" id="variationLabel2">—</span>
+                                <span class="variation-value" id="variationValue2">0</span>
+                                <span class="variation-unit">chamados</span>
+                            </div>
+                            <div class="variation-row variation-delta" id="variationDeltaRow">
+                                <span class="variation-label">Variação</span>
+                                <span class="variation-value" id="variationDelta">—</span>
+                                <span class="variation-pct" id="variationPct"></span>
+                            </div>
+                        </div>
+                        <div class="chart-container large">
+                            <canvas id="chartComparacaoSemanas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Evolução do Analista: Abertos vs Encerrados -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Evolução do Analista — Chamados Abertos vs Encerrados</h3>
+                        </div>
+                        <p class="comparison-desc">Compare a quantidade de chamados abertos e encerrados por período para avaliar a evolução e a capacidade de atendimento de cada analista.</p>
+                        <div class="top10-period-toggle">
+                            <label class="toggle-label">Comparar por:</label>
+                            <div class="toggle-buttons">
+                                <button type="button" class="toggle-btn active" id="btnAbertosEncerradosSemanal" onclick="setAbertosEncerradosMode('semanal')">Semanal</button>
+                                <button type="button" class="toggle-btn" id="btnAbertosEncerradosMensal" onclick="setAbertosEncerradosMode('mensal')">Mensal</button>
+                            </div>
+                        </div>
+                        <div class="top10-filters" id="abertosEncerradosWeekFilters">
+                            <div class="filter-group">
+                                <label for="periodoAbertosEncerrados">Semanas:</label>
+                                <select id="periodoAbertosEncerrados" class="filter-select" multiple size="6" style="min-width: 180px;" title="Segure Ctrl (ou Cmd) para selecionar mais de uma semana" onchange="updateAbertosVsEncerrados(getFilteredData())">
+                                </select>
+                                <span style="font-size: 0.8rem; color: #666; display: block; margin-top: 4px;">Ctrl+clique para selecionar várias semanas</span>
+                            </div>
+                        </div>
+                        <div class="top10-filters" id="abertosEncerradosMonthFilters" style="display: none;">
+                            <div class="filter-group">
+                                <label for="periodoAbertosEncerradosMes">Período:</label>
+                                <select id="periodoAbertosEncerradosMes" class="filter-select" onchange="updateAbertosVsEncerrados(getFilteredData())">
+                                    <option value="">Selecione um mês</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="abertosEncerradosInfo" class="comparison-desc" style="display: none; padding: 10px; background: #fff3cd; border-radius: 5px; margin-bottom: 15px;"></div>
+                        <div class="chart-container large">
+                            <canvas id="chartAbertosVsEncerrados"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Top 10 usuários que mais abriram chamados -->
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Top 10 usuários que mais abriram chamados</h3>
+                        </div>
+                        <p class="comparison-desc">Usuários (coluna Nome) com maior quantidade de chamados abertos no período e os tipos de chamado (coluna Resumo) que abriram.</p>
+                        <div class="top10-period-toggle">
+                            <label class="toggle-label">Período:</label>
+                            <div class="toggle-buttons">
+                                <button type="button" class="toggle-btn active" id="btnTop10UsuariosSemanal" onclick="setTop10UsuariosMode('semanal')">Semanal</button>
+                                <button type="button" class="toggle-btn" id="btnTop10UsuariosMensal" onclick="setTop10UsuariosMode('mensal')">Mensal</button>
+                            </div>
+                        </div>
+                        <div class="top10-filters" id="top10UsuariosWeekFilters">
+                            <div class="filter-group">
+                                <label for="periodoTop10UsuariosSemana">Semana:</label>
+                                <select id="periodoTop10UsuariosSemana" class="filter-select" onchange="updateTop10Usuarios(getFilteredData())">
+                                    <option value="">Todos os períodos</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="top10-filters" id="top10UsuariosMonthFilters" style="display: none;">
+                            <div class="filter-group">
+                                <label for="periodoTop10UsuariosMes">Mês:</label>
+                                <select id="periodoTop10UsuariosMes" class="filter-select" onchange="updateTop10Usuarios(getFilteredData())">
+                                    <option value="">Todos os períodos</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="top10UsuariosMsg" class="comparison-desc" style="display: none; padding: 12px; background: #fff3cd; border-radius: 8px; margin-bottom: 15px;"></div>
+                        <div id="top10UsuariosContainer" class="temas-por-analista-grid"></div>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+                    <div class="dashboard-card full-width">
+                        <div class="card-header">
+                            <h3 class="card-title">Chamados sem Data de Fechamento</h3>
+                        </div>
+                        <div class="chart-container large" style="display: flex; align-items: center; justify-content: center; min-height: 200px;">
+                            <div style="text-align: center;">
+                                <div class="stat-value" id="chamadosSemDataFechamento" style="font-size: 3rem; color: #1976d2; margin-bottom: 8px;">0</div>
+                                <div class="stat-label" style="font-size: 1rem; color: #666;">Total de chamados sem informação na coluna "Data de fechamento"</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let workbook = null;
+        let currentSheetData = null;
+        let currentSheetName = '';
+        let allAnalystData = {};
+        let allLojasData = {};
+        let allChamadosData = [];
+        let filteredAnalysts = [];
+        let selectedAnalyst = '';
+        let selectedAnalysts = []; // array de nomes selecionados pelos checkboxes (vazio = todos)
+        let selectedLoja = '';
+        let lastAnalystTableData = [];
+        let analystTableSort = { column: 'quantidade', dir: -1 };
+
+        // Lista de analistas permitidos
+        const analistasPermitidos = [
+            'Caio Alexandre Camargo',
+            'Aurelio Macedo Coimbra',
+            'Wagner Fernandes Borges',
+            'Maicon da Silva Barros',
+            'Joathan de Vargas',
+            'Vanessa Rocha De Sousa',
+            'Isadora Soares Martins',
+            'Daniel Luis Braun',
+            'Edvaldo Luis Brasileiro',
+            'T.I. FR'
+        ];
+        // Analista cujos chamados são "em fila" (aguardando atendimento); os demais são atendidos pelos analistas
+        const ANALISTA_EM_FILA = 'T.I. FR';
+
+        // Charts
+        let chartAnalistas = null;
+        let chartPizza = null;
+        let chartComparacaoSemanas = null;
+        let chartTopResumoSemana = null;
+        let chartAbertosVsEncerrados = null;
+        let chartReabertosEvolucao = null;
+        let selectedReabertosAnalista = null;
+        let allWeeks = [];
+        let allMonths = [];
+        let top10Mode = 'semanal'; // 'semanal' | 'mensal'
+        let abertosEncerradosMode = 'semanal'; // 'semanal' | 'mensal'
+        let top10UsuariosMode = 'semanal'; // 'semanal' | 'mensal'
+
+        // Configurar área de upload
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const loading = document.getElementById('loading');
+        const errorMessage = document.getElementById('errorMessage');
+        const infoPanel = document.getElementById('infoPanel');
+        const actions = document.getElementById('actions');
+        const stats = document.getElementById('stats');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', handleDragOver);
+        uploadArea.addEventListener('dragleave', handleDragLeave);
+        uploadArea.addEventListener('drop', handleDrop);
+        fileInput.addEventListener('change', handleFileSelect);
+
+        const kpiCardChamadosEmFila = document.getElementById('kpiCardChamadosEmFila');
+        if (kpiCardChamadosEmFila) {
+            function togglePainelFilaTIFRPorResumo() {
+                const wrap = document.getElementById('painelFilaTIFRPorResumoWrap');
+                if (!wrap) return;
+                const isHidden = wrap.style.display === 'none';
+                wrap.style.display = isHidden ? 'block' : 'none';
+                if (isHidden) updatePainelFilaTIFRPorResumo();
+            }
+            kpiCardChamadosEmFila.addEventListener('click', togglePainelFilaTIFRPorResumo);
+            kpiCardChamadosEmFila.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePainelFilaTIFRPorResumo(); } });
+        }
+        const kpiCardChamadosReabertos = document.getElementById('kpiCardChamadosReabertos');
+        if (kpiCardChamadosReabertos) {
+            function togglePainelReabertosPorAnalista() {
+                const wrap = document.getElementById('painelReabertosPorAnalistaWrap');
+                if (!wrap) return;
+                const isHidden = wrap.style.display === 'none';
+                wrap.style.display = isHidden ? 'block' : 'none';
+                if (isHidden) updateReabertosPorAnalistaPanel();
+            }
+            kpiCardChamadosReabertos.addEventListener('click', togglePainelReabertosPorAnalista);
+            kpiCardChamadosReabertos.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePainelReabertosPorAnalista(); } });
+        }
+        setupAnalystTableSort();
+        setupGenesysPanel();
+
+        const genesysState = {
+            interactionRows: [],
+            agentQueueMap: new Map(),
+            analysts: new Map(),
+            interactionColumns: null,
+            viewMode: 'all',
+            selectedPeriod: ''
+        };
+
+        function setupGenesysPanel() {
+            const input = document.getElementById('genesysCsvInput');
+            const upload = document.getElementById('genesysUploadArea');
+            if (!input || !upload) return;
+
+            input.addEventListener('change', function(e) {
+                if (e.target.files && e.target.files.length) handleGenesysFiles(e.target.files);
+            });
+
+            ['dragenter', 'dragover'].forEach(ev => {
+                upload.addEventListener(ev, function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    upload.classList.add('dragover');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(ev => {
+                upload.addEventListener(ev, function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    upload.classList.remove('dragover');
+                });
+            });
+
+            upload.addEventListener('drop', function(e) {
+                if (e.dataTransfer.files && e.dataTransfer.files.length) handleGenesysFiles(e.dataTransfer.files);
+            });
+
+            const toolbar = document.getElementById('genesysViewToolbar');
+            const periodSelect = document.getElementById('genesysPeriodSelect');
+            if (toolbar) {
+                toolbar.addEventListener('click', function(e) {
+                    const btn = e.target.closest('[data-genesys-view]');
+                    if (!btn) return;
+                    genesysState.viewMode = btn.getAttribute('data-genesys-view') || 'all';
+                    genesysState.selectedPeriod = '';
+                    renderGenesysDashboard();
+                });
+            }
+            if (periodSelect) {
+                periodSelect.addEventListener('change', function() {
+                    genesysState.selectedPeriod = periodSelect.value || '';
+                    renderGenesysDashboard();
+                });
+            }
+        }
+
+        function setGenesysStatus(message, isError) {
+            const status = document.getElementById('genesysStatus');
+            if (!status) return;
+            status.textContent = message || '';
+            status.classList.toggle('error', !!isError);
+        }
+
+        function normalizeGenesysHeader(value) {
+            return String(value || '')
+                .replace(/\u00a0/g, ' ')
+                .replace(/[\u2013\u2014\u2212]/g, '-')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
+        function pickGenesysColumn(row, candidates) {
+            const keys = Object.keys(row || {});
+            const normalizedCandidates = candidates.map(normalizeGenesysHeader);
+            for (const key of keys) {
+                const normalizedKey = normalizeGenesysHeader(key);
+                if (normalizedCandidates.includes(normalizedKey)) return key;
+            }
+            for (const key of keys) {
+                const normalizedKey = normalizeGenesysHeader(key);
+                if (normalizedCandidates.some(c => c.split(' ').every(part => normalizedKey.includes(part)))) return key;
+            }
+            return null;
+        }
+
+        function findGenesysInteractionAgentColumn(row) {
+            const keys = Object.keys(row || {});
+            const byHeuristic = keys.find(k => normalizeGenesysHeader(k).includes('interagiram'));
+            return byHeuristic || pickGenesysColumn(row, ['Usuários - Interagiram', 'Usuários – Interagiram']);
+        }
+
+        function findGenesysAgentQueueNameColumn(row) {
+            const keys = Object.keys(row || {});
+            const byHeuristic = keys.find(k => normalizeGenesysHeader(k).includes('nome do agente'));
+            return byHeuristic || pickGenesysColumn(row, ['Nome do agente']);
+        }
+
+        function detectGenesysCsvKind(fields) {
+            const normalized = (fields || []).map(normalizeGenesysHeader);
+            if (normalized.some(f => f.includes('interagiram'))) return 'interactions';
+            if (normalized.some(f => f.includes('nome do agente')) && normalized.some(f => f.includes('atendidas'))) return 'agentQueue';
+            return 'unknown';
+        }
+
+        function parseGenesysNumber(value) {
+            if (value === null || value === undefined || value === '') return null;
+            const text = String(value).trim();
+            if (!text || text.toUpperCase() === 'N/A') return null;
+            const number = Number(text.replace(/\s/g, '').replace(',', '.'));
+            return Number.isFinite(number) ? number : null;
+        }
+
+        function parseGenesysDate(value) {
+            const text = String(value || '').trim();
+            if (!text) return null;
+            const m = text.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) {
+                let year = parseInt(m[3], 10);
+                if (year < 100) year += year >= 70 ? 1900 : 2000;
+                const d = new Date(
+                    year,
+                    parseInt(m[2], 10) - 1,
+                    parseInt(m[1], 10),
+                    m[4] !== undefined ? parseInt(m[4], 10) : 0,
+                    m[5] !== undefined ? parseInt(m[5], 10) : 0,
+                    m[6] !== undefined ? parseInt(m[6], 10) : 0
+                );
+                return isNaN(d.getTime()) ? null : d;
+            }
+            const parsed = Date.parse(text);
+            return isNaN(parsed) ? null : new Date(parsed);
+        }
+
+        function genesysDayKey(date) {
+            if (!date) return '';
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        function genesysStartOfWeek(date) {
+            const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const day = d.getDay();
+            d.setDate(d.getDate() + (day === 0 ? -6 : 1 - day));
+            return d;
+        }
+
+        function genesysWeekKey(date) {
+            return genesysDayKey(genesysStartOfWeek(date));
+        }
+
+        function formatGenesysPeriodLabel(key, mode) {
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key || '');
+            if (!m) return key || 'Todos os períodos';
+            const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), 12, 0, 0);
+            if (mode === 'week') {
+                const end = new Date(d);
+                end.setDate(end.getDate() + 6);
+                const fmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+                return `${fmt.format(d)} a ${fmt.format(end)}`;
+            }
+            return new Intl.DateTimeFormat('pt-BR').format(d);
+        }
+
+        function formatGenesysInt(value) {
+            if (value === null || value === undefined || !Number.isFinite(value)) return '—';
+            return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(value);
+        }
+
+        function formatGenesysDuration(ms) {
+            if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—';
+            const totalSeconds = Math.round(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return minutes > 0 ? `${minutes}m ${String(seconds).padStart(2, '0')}s` : `${seconds}s`;
+        }
+
+        function parseGenesysAgents(raw) {
+            const text = String(raw || '').trim();
+            if (!text) return ['(Sem agente identificado)'];
+            return text.split(/[;,]/).map(v => v.trim()).filter(Boolean);
+        }
+
+        function isGenesysMissedCall(row, colAbandoned, colQueueAbandoned) {
+            if (colAbandoned) {
+                const value = String(row[colAbandoned] || '').trim().toLowerCase();
+                if (['sim', 'yes', 'true'].includes(value)) return true;
+            }
+            if (colQueueAbandoned) {
+                const value = String(row[colQueueAbandoned] || '').trim().toLowerCase();
+                if (value && !['não', 'nao', 'no', 'false'].includes(value)) return true;
+            }
+            return false;
+        }
+
+        function getOrCreateGenesysAnalyst(name) {
+            const key = name || '(Sem agente identificado)';
+            if (!genesysState.analysts.has(key)) {
+                genesysState.analysts.set(key, {
+                    name: key,
+                    interactions: 0,
+                    attended: 0,
+                    missed: 0,
+                    durationSum: 0,
+                    durationCount: 0,
+                    mosSum: 0,
+                    mosCount: 0
+                });
+            }
+            return genesysState.analysts.get(key);
+        }
+
+        function processGenesysInteractionRows(rows) {
+            if (!rows.length) return;
+            const sample = rows[0];
+            const colAgent = findGenesysInteractionAgentColumn(sample);
+            const colDuration = pickGenesysColumn(sample, ['Duração']);
+            const colMos = pickGenesysColumn(sample, ['MOS']);
+            const colAbandoned = pickGenesysColumn(sample, ['Abandonadas']);
+            const colQueueAbandoned = pickGenesysColumn(sample, ['Abandonado na fila']);
+            const colDate = pickGenesysColumn(sample, ['Data']);
+            if (!colAgent) throw new Error('Coluna de analista do Genesys não encontrada. Esperado "Usuários - Interagiram".');
+
+            genesysState.interactionRows = rows;
+            genesysState.interactionColumns = { colAgent, colDuration, colMos, colAbandoned, colQueueAbandoned, colDate };
+            rebuildGenesysAnalysts();
+        }
+
+        function processGenesysAgentQueueRows(rows) {
+            if (!rows.length) return;
+            const sample = rows[0];
+            const colName = findGenesysAgentQueueNameColumn(sample);
+            const colAttended = pickGenesysColumn(sample, ['Atendidas']);
+            const colAvgTreatment = pickGenesysColumn(sample, ['Tratamento médio']);
+            if (!colName) throw new Error('Coluna "Nome do agente" não encontrada no CSV do Genesys.');
+
+            rows.forEach(row => {
+                const name = String(row[colName] || '').trim();
+                if (!name) return;
+                const attended = colAttended ? parseGenesysNumber(row[colAttended]) : null;
+                const avgTreatment = colAvgTreatment ? parseGenesysNumber(row[colAvgTreatment]) : null;
+                const previous = genesysState.agentQueueMap.get(name) || { name, attended: 0, avgTreatment: null };
+                previous.attended += attended || 0;
+                if (avgTreatment !== null) previous.avgTreatment = avgTreatment;
+                genesysState.agentQueueMap.set(name, previous);
+            });
+            rebuildGenesysAnalysts();
+        }
+
+        function resetGenesysAnalystsFromAgentQueue() {
+            const preservedQueueRows = new Map(genesysState.agentQueueMap);
+            genesysState.analysts = new Map();
+            if (genesysState.viewMode !== 'all') return;
+            preservedQueueRows.forEach(data => {
+                const analyst = getOrCreateGenesysAnalyst(data.name);
+                analyst.attended += data.attended || 0;
+                if (data.avgTreatment !== null && data.avgTreatment !== undefined) {
+                    analyst.durationSum += data.avgTreatment;
+                    analyst.durationCount += 1;
+                }
+            });
+        }
+
+        function getGenesysFilteredRows() {
+            const cols = genesysState.interactionColumns;
+            if (!cols || !cols.colDate || genesysState.viewMode === 'all' || !genesysState.selectedPeriod) {
+                return genesysState.interactionRows;
+            }
+            return genesysState.interactionRows.filter(row => {
+                const d = parseGenesysDate(row[cols.colDate]);
+                if (!d) return false;
+                const key = genesysState.viewMode === 'week' ? genesysWeekKey(d) : genesysDayKey(d);
+                return key === genesysState.selectedPeriod;
+            });
+        }
+
+        function getGenesysPeriodKeys(mode) {
+            const cols = genesysState.interactionColumns;
+            if (!cols || !cols.colDate || !genesysState.interactionRows.length) return [];
+            const keys = new Set();
+            genesysState.interactionRows.forEach(row => {
+                const d = parseGenesysDate(row[cols.colDate]);
+                if (!d) return;
+                keys.add(mode === 'week' ? genesysWeekKey(d) : genesysDayKey(d));
+            });
+            return Array.from(keys).sort();
+        }
+
+        function updateGenesysViewControls() {
+            const toolbar = document.getElementById('genesysViewToolbar');
+            const periodSelect = document.getElementById('genesysPeriodSelect');
+            if (!toolbar || !periodSelect) return;
+
+            const canFilterByDate = !!(genesysState.interactionColumns && genesysState.interactionColumns.colDate && genesysState.interactionRows.length);
+            toolbar.style.display = canFilterByDate ? 'flex' : 'none';
+
+            toolbar.querySelectorAll('[data-genesys-view]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-genesys-view') === genesysState.viewMode);
+            });
+
+            if (!canFilterByDate || genesysState.viewMode === 'all') {
+                periodSelect.style.display = 'none';
+                periodSelect.innerHTML = '<option value="">Todos os períodos</option>';
+                genesysState.selectedPeriod = '';
+                return;
+            }
+
+            const keys = getGenesysPeriodKeys(genesysState.viewMode);
+            if (!genesysState.selectedPeriod || !keys.includes(genesysState.selectedPeriod)) {
+                genesysState.selectedPeriod = keys[0] || '';
+            }
+
+            const options = keys.map(key => {
+                const label = formatGenesysPeriodLabel(key, genesysState.viewMode);
+                return `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`;
+            }).join('');
+            periodSelect.innerHTML = options || '<option value="">Nenhum período encontrado</option>';
+            periodSelect.value = genesysState.selectedPeriod;
+            periodSelect.style.display = 'inline-block';
+        }
+
+        function rebuildGenesysAnalysts() {
+            resetGenesysAnalystsFromAgentQueue();
+            const rows = getGenesysFilteredRows();
+            const cols = genesysState.interactionColumns;
+            if (!cols || !cols.colAgent) return;
+
+            rows.forEach(row => {
+                const missed = isGenesysMissedCall(row, cols.colAbandoned, cols.colQueueAbandoned);
+                const duration = cols.colDuration ? parseGenesysNumber(row[cols.colDuration]) : null;
+                const mos = cols.colMos ? parseGenesysNumber(row[cols.colMos]) : null;
+                const agents = parseGenesysAgents(row[cols.colAgent]);
+
+                agents.forEach(agentName => {
+                    const analyst = getOrCreateGenesysAnalyst(agentName);
+                    analyst.interactions += 1;
+                    if (missed) analyst.missed += 1;
+                    if (duration !== null) {
+                        analyst.durationSum += duration;
+                        analyst.durationCount += 1;
+                    }
+                    if (mos !== null) {
+                        analyst.mosSum += mos;
+                        analyst.mosCount += 1;
+                    }
+                });
+            });
+        }
+
+        function parseGenesysCsv(text) {
+            if (!window.Papa) throw new Error('Biblioteca PapaParse não carregada.');
+            const parsed = Papa.parse(text, {
+                header: true,
+                skipEmptyLines: 'greedy',
+                dynamicTyping: false
+            });
+            if (parsed.errors && parsed.errors.some(e => e.fatal)) {
+                throw new Error('Erro ao ler CSV do Genesys.');
+            }
+            const rows = (parsed.data || []).filter(row =>
+                row && Object.keys(row).some(key => String(row[key] || '').trim() !== '')
+            );
+            return { rows, fields: parsed.meta.fields || Object.keys(rows[0] || {}) };
+        }
+
+        function ingestGenesysCsv(text) {
+            const { rows, fields } = parseGenesysCsv(text);
+            if (!rows.length) throw new Error('CSV Genesys sem linhas de dados.');
+            const kind = detectGenesysCsvKind(fields);
+            if (kind === 'interactions') processGenesysInteractionRows(rows);
+            else if (kind === 'agentQueue') processGenesysAgentQueueRows(rows);
+            else throw new Error('Tipo de CSV Genesys não reconhecido. Use interações da fila ou agente da fila.');
+        }
+
+        function readGenesysFileAsText(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result || ''));
+                reader.onerror = () => reject(new Error('Falha ao ler CSV Genesys.'));
+                reader.readAsText(file, 'UTF-8');
+            });
+        }
+
+        async function handleGenesysFiles(fileList) {
+            const files = Array.from(fileList).filter(file => /\.csv$/i.test(file.name));
+            if (!files.length) {
+                setGenesysStatus('Selecione ao menos um arquivo .csv do Genesys.', true);
+                return;
+            }
+
+            genesysState.interactionRows = [];
+            genesysState.agentQueueMap = new Map();
+            genesysState.analysts = new Map();
+            genesysState.interactionColumns = null;
+            genesysState.viewMode = 'all';
+            genesysState.selectedPeriod = '';
+            setGenesysStatus('Processando CSVs do Genesys...');
+
+            try {
+                for (const file of files) {
+                    const text = await readGenesysFileAsText(file);
+                    ingestGenesysCsv(text);
+                }
+                renderGenesysDashboard();
+            } catch (error) {
+                setGenesysStatus(error.message || String(error), true);
+            } finally {
+                const input = document.getElementById('genesysCsvInput');
+                if (input) input.value = '';
+            }
+        }
+
+        function renderGenesysDashboard() {
+            const dashboard = document.getElementById('genesysDashboard');
+            const body = document.getElementById('genesysAnalystBody');
+            if (!dashboard || !body) return;
+
+            updateGenesysViewControls();
+            rebuildGenesysAnalysts();
+
+            const analysts = Array.from(genesysState.analysts.values())
+                .map(analyst => {
+                    const avgDuration = analyst.durationCount > 0 ? analyst.durationSum / analyst.durationCount : null;
+                    const avgMos = analyst.mosCount > 0 ? analyst.mosSum / analyst.mosCount : null;
+                    return { ...analyst, avgDuration, avgMos };
+                })
+                .sort((a, b) => Math.max(b.interactions, b.attended) - Math.max(a.interactions, a.attended));
+
+            const activeRows = getGenesysFilteredRows();
+            const totalInteractions = activeRows.length;
+            const totalAttendedFromQueue = analysts.reduce((sum, analyst) => sum + analyst.attended, 0);
+            const totalMissed = analysts.reduce((sum, analyst) => sum + analyst.missed, 0);
+            const durationRows = analysts.filter(analyst => analyst.avgDuration !== null);
+            const globalAvgDuration = durationRows.length
+                ? durationRows.reduce((sum, analyst) => sum + analyst.avgDuration, 0) / durationRows.length
+                : null;
+
+            document.getElementById('genesysKpiInteracoes').textContent = formatGenesysInt(totalInteractions);
+            document.getElementById('genesysKpiAtendidas').textContent = formatGenesysInt(totalAttendedFromQueue || Math.max(totalInteractions - totalMissed, 0));
+            document.getElementById('genesysKpiPerdidas').textContent = formatGenesysInt(totalMissed);
+            document.getElementById('genesysKpiAnalistas').textContent = formatGenesysInt(analysts.length);
+            document.getElementById('genesysKpiDuracaoMedia').textContent = formatGenesysDuration(globalAvgDuration);
+
+            body.innerHTML = '';
+            analysts.forEach(analyst => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td title="${escapeHtml(analyst.name)}">${escapeHtml(analyst.name)}</td>
+                    <td>${formatGenesysInt(analyst.interactions)}</td>
+                    <td>${formatGenesysInt(analyst.attended || Math.max(analyst.interactions - analyst.missed, 0))}</td>
+                    <td>${formatGenesysInt(analyst.missed)}</td>
+                    <td>${formatGenesysDuration(analyst.avgDuration)}</td>
+                    <td>${analyst.avgMos !== null ? analyst.avgMos.toFixed(2) : '—'}</td>
+                `;
+                body.appendChild(tr);
+            });
+
+            dashboard.style.display = 'block';
+            const periodLabel = genesysState.viewMode === 'all'
+                ? 'visão geral'
+                : `${genesysState.viewMode === 'week' ? 'semana' : 'dia'} ${formatGenesysPeriodLabel(genesysState.selectedPeriod, genesysState.viewMode)}`;
+            setGenesysStatus(`Pronto: ${formatGenesysInt(filesCountSafe(analysts.length))} analistas com dados de ligações carregados (${periodLabel}).`);
+        }
+
+        function filesCountSafe(value) {
+            return Number.isFinite(value) ? value : 0;
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        }
+
+        function handleDragLeave(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        }
+
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                processFile(file);
+            }
+        }
+
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('show');
+            setTimeout(() => {
+                errorMessage.classList.remove('show');
+            }, 5000);
+        }
+
+        function processFile(file) {
+            if (!file.name.match(/\.(xlsx|xls)$/i)) {
+                showError('Por favor, selecione um arquivo Excel (.xlsx ou .xls)');
+                return;
+            }
+
+            loading.classList.add('show');
+            errorMessage.classList.remove('show');
+            infoPanel.classList.remove('show');
+            actions.style.display = 'none';
+            stats.style.display = 'none';
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    workbook = XLSX.read(data, { type: 'array' });
+                    
+                    displayFileInfo(file.name);
+                    populateSheetSelector();
+                    loading.classList.remove('show');
+                } catch (error) {
+                    loading.classList.remove('show');
+                    showError('Erro ao processar o arquivo: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function displayFileInfo(fileName) {
+            document.getElementById('fileName').textContent = fileName;
+            document.getElementById('sheetCount').textContent = workbook.SheetNames.length;
+            infoPanel.classList.add('show');
+        }
+
+        function populateSheetSelector() {
+            const selector = document.getElementById('sheetSelector');
+            selector.innerHTML = '<option value="">Selecione uma aba</option>';
+            
+            workbook.SheetNames.forEach((name, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = name;
+                selector.appendChild(option);
+            });
+
+            selector.addEventListener('change', function() {
+                const index = parseInt(this.value);
+                if (!isNaN(index)) {
+                    loadSheet(index);
+                }
+            });
+
+            actions.style.display = 'block';
+        }
+
+        function loadSheet(index) {
+            currentSheetName = workbook.SheetNames[index];
+            const worksheet = workbook.Sheets[currentSheetName];
+            currentSheetData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+            
+            document.getElementById('currentSheet').textContent = currentSheetName;
+            displayTable(currentSheetData);
+            calculateStats(currentSheetData);
+            
+            // Processar automaticamente se for a planilha específica
+            const fileName = document.getElementById('fileName').textContent.toLowerCase();
+            if (currentSheetName.toLowerCase().includes('caixa') || 
+                fileName.includes('caixa_de_entrada') ||
+                fileName.includes('caixa de entrada')) {
+                setTimeout(() => {
+                    analyzeChamados();
+                }, 500);
+            }
+        }
+
+        function displayTable(data) {
+            if (!data || data.length === 0) {
+                showError('A planilha está vazia');
+                return;
+            }
+            // Painel Total de Linhas / Total de Colunas mantido oculto
+        }
+
+        function calculateStats(data) {
+            if (!data || data.length === 0) return;
+
+            const totalRows = data.length - 1; // Excluindo cabeçalho
+            const totalCols = data[0] ? data[0].length : 0;
+
+            document.getElementById('totalRows').textContent = totalRows;
+            document.getElementById('totalCols').textContent = totalCols;
+        }
+
+        function parseDateToWeekKey(raw) {
+            if (!raw) return null;
+            let d = null;
+            if (typeof raw === 'number' && raw > 0) {
+                const excelEpoch = new Date(1899, 11, 30);
+                d = new Date(excelEpoch.getTime() + raw * 86400000);
+            } else {
+                const s = String(raw).trim();
+                const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+                if (m) d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+                else if (!isNaN(Date.parse(s))) d = new Date(s);
+            }
+            if (!d || isNaN(d.getTime())) return null;
+            const year = d.getFullYear();
+            const start = new Date(year, 0, 1);
+            const days = Math.floor((d - start) / 86400000);
+            const weekNum = Math.ceil((days + start.getDay() + 1) / 7);
+            return year + '-S' + String(weekNum).padStart(2, '0');
+        }
+
+        function parseDateToMonthKey(raw) {
+            if (!raw) return null;
+            let d = null;
+            if (typeof raw === 'number' && raw > 0) {
+                const excelEpoch = new Date(1899, 11, 30);
+                d = new Date(excelEpoch.getTime() + raw * 86400000);
+            } else {
+                const s = String(raw).trim();
+                const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+                if (m) d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+                else if (!isNaN(Date.parse(s))) d = new Date(s);
+            }
+            if (!d || isNaN(d.getTime())) return null;
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        }
+
+        function parseRawToDate(raw) {
+            if (!raw) return null;
+            let d = null;
+            if (typeof raw === 'number' && raw > 0) {
+                const excelEpoch = new Date(1899, 11, 30);
+                d = new Date(excelEpoch.getTime() + raw * 86400000);
+            } else {
+                const s = String(raw).trim();
+                const m = s.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+                if (m) d = new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+                else if (!isNaN(Date.parse(s))) d = new Date(s);
+            }
+            if (!d || isNaN(d.getTime())) return null;
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        /** Interpreta data e hora (planilha Excel serial com fração, ou texto dd/mm/aaaa [hh:mm[:ss]]). */
+        function parseRawToDateTime(raw) {
+            if (raw === null || raw === undefined || raw === '') return null;
+            if (typeof raw === 'number' && !isNaN(raw) && raw > 0) {
+                const excelEpoch = new Date(1899, 11, 30);
+                const d = new Date(excelEpoch.getTime() + raw * 86400000);
+                return isNaN(d.getTime()) ? null : d;
+            }
+            const s = String(raw).trim();
+            const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+            if (m) {
+                const d = new Date(
+                    parseInt(m[3], 10),
+                    parseInt(m[2], 10) - 1,
+                    parseInt(m[1], 10),
+                    m[4] !== undefined ? parseInt(m[4], 10) : 0,
+                    m[5] !== undefined ? parseInt(m[5], 10) : 0,
+                    m[6] !== undefined ? parseInt(m[6], 10) : 0
+                );
+                return isNaN(d.getTime()) ? null : d;
+            }
+            const t = Date.parse(s);
+            if (!isNaN(t)) return new Date(t);
+            return null;
+        }
+
+        function formatDateTimeDisplay(raw) {
+            const d = parseRawToDateTime(raw);
+            if (!d) {
+                const t = (raw || '').toString().trim();
+                return t || '—';
+            }
+            return d.toLocaleString('pt-BR', { hour12: false });
+        }
+
+        function isAguardandoAtendimentoStatus(status) {
+            const n = (status || '').toString().trim().toLowerCase().replace(/\s+/g, ' ');
+            return n === 'aguardando atendimento' || n.includes('aguardando atendimento');
+        }
+
+        /** Compara instantes de Data Última ação e Data Abertura (quando ambos parseiam). */
+        function compareUltimaAcaoVsAberturaLabel(c) {
+            const open = parseRawToDateTime(c.dataAberturaRaw);
+            const ult = parseRawToDateTime(c.dataUltimaAcaoRaw);
+            if (!open || !ult) return '—';
+            const a = open.getTime();
+            const b = ult.getTime();
+            if (b === a) return 'Igual';
+            if (b < a) return 'Última ação anterior à abertura';
+            return 'Última ação posterior à abertura';
+        }
+
+        function getChamadosAguardandoAtendimentoPainel(chamados) {
+            return chamados.filter(c => {
+                if (!isAguardandoAtendimentoStatus(c.status)) return false;
+                return compareUltimaAcaoVsAberturaLabel(c) === 'Igual';
+            });
+        }
+
+        function findColumnIndex(headers, keywords) {
+            // Procura coluna por palavras-chave (case insensitive)
+            // Primeiro tenta match exato, depois parcial
+            const exactMatches = [];
+            const partialMatches = [];
+            
+            for (let i = 0; i < headers.length; i++) {
+                const header = (headers[i] || '').toString().toLowerCase().trim();
+                for (let keyword of keywords) {
+                    const keywordLower = keyword.toLowerCase();
+                    if (header === keywordLower) {
+                        exactMatches.push({ index: i, header: header });
+                    } else if (header.includes(keywordLower)) {
+                        partialMatches.push({ index: i, header: header });
+                    }
+                }
+            }
+            
+            // Retorna match exato se existir, senão retorna parcial
+            if (exactMatches.length > 0) {
+                return exactMatches[0].index;
+            }
+            if (partialMatches.length > 0) {
+                return partialMatches[0].index;
+            }
+            return -1;
+        }
+
+        function analyzeChamados() {
+            if (!currentSheetData || currentSheetData.length < 2) {
+                showError('Por favor, selecione uma aba com dados primeiro');
+                return;
+            }
+
+            const headers = currentSheetData[0];
+            
+            // Tentar identificar as colunas automaticamente
+            const analistaCol = findColumnIndex(headers, [
+                'analista', 'atendente', 'responsável', 'responsavel', 'usuario', 'user', 
+                'operador', 'atendido por', 'atendido_por', 'atendidopor', 'analista responsável',
+                'analista_responsavel', 'analista_responsável'
+            ]);
+            const chamadoCol = findColumnIndex(headers, [
+                'chamado', 'ticket', 'id', 'número', 'numero', 'protocolo', 'nº', 'n°',
+                'id chamado', 'id_chamado', 'idchamado', 'número chamado', 'numero chamado',
+                'nº chamado', 'n° chamado', 'ticket id', 'ticket_id'
+            ]);
+            const lojaCol = findColumnIndex(headers, [
+                'loja', 'store', 'filial', 'unidade', 'estabelecimento', 'código loja', 
+                'codigo loja', 'codigo_loja', 'código_loja', 'loja código', 'loja codigo',
+                'nome loja', 'nome_loja', 'loja nome'
+            ]);
+            const exigirGrupoOriginal = document.getElementById('chkGrupoOriginal') ? document.getElementById('chkGrupoOriginal').checked : true;
+            const grupoOriginalCol = findColumnIndex(headers, [
+                'grupo original', 'grupo_original', 'grupooriginal', 'original group',
+                'grupo', 'group original'
+            ]);
+            const tipoChamadoCol = findColumnIndex(headers, [
+                'tipo', 'tipo chamado', 'tipo_chamado', 'tipochamado', 'tipo de chamado',
+                'categoria', 'classificação', 'classificacao', 'natureza', 'assunto',
+                'tipo de atendimento', 'tipo_atendimento', 'tipo atendimento'
+            ]);
+            const resumoCol = findColumnIndex(headers, [
+                'resumo', 'summary', 'assunto', 'descrição', 'descricao', 'titulo', 'título',
+                'descrição chamado', 'descricao chamado', 'motivo', 'resumo chamado'
+            ]);
+            const nomeCol = findColumnIndex(headers, [
+                'nome', 'name', 'solicitante', 'requisitante', 'cliente', 'aberto por', 'aberto_por',
+                'reportado por', 'reportado_por', 'usuário solicitante', 'usuario solicitante'
+            ]);
+            const dataAberturaCol = findColumnIndex(headers, [
+                'data abertura', 'data_abertura', 'dataabertura', 'data abertura chamado',
+                'data de abertura', 'data de abertura chamado', 'dt abertura', 'data criação',
+                'abertura', 'criado', 'created'
+            ]);
+            const dataFechamentoCol = findColumnIndex(headers, [
+                'data fechamento', 'data_fechamento', 'datafechamento', 'data de fechamento',
+                'data encerramento', 'data_encerramento', 'fechamento', 'encerramento',
+                'data resolução', 'data_resolucao', 'resolvido', 'closed', 'closed date',
+                'data', 'data atendimento'
+            ]);
+            const statusCol = findColumnIndex(headers, [
+                'status', 'situação', 'situacao', 'estado', 'state', 'situação chamado', 'situacao chamado'
+            ]);
+            const dataUltimaReaberturaCol = findColumnIndex(headers, [
+                'data última reabertura', 'data ultima reabertura', 'data_ultima_reabertura', 'dataúltimareabertura',
+                'data reabertura', 'data de reabertura', 'data_reabertura'
+            ]);
+            const dataUltimaAcaoCol = findColumnIndex(headers, [
+                'data última ação', 'data ultima acao', 'data_ultima_acao', 'dataúltimaação', 'data ultima ação',
+                'última ação', 'ultima acao', 'ultima ação', 'data última acao', 'data da última ação',
+                'last action', 'last_action', 'data last action'
+            ]);
+            const dataCol = dataAberturaCol !== -1 ? dataAberturaCol : dataFechamentoCol;
+
+            if (analistaCol === -1) {
+                showError('Não foi possível identificar a coluna de Analista. Verifique se a planilha contém uma coluna com "Analista", "Atendente" ou "Responsável". Colunas encontradas: ' + headers.join(', '));
+                return;
+            }
+
+            if (chamadoCol === -1) {
+                showError('Não foi possível identificar a coluna de Chamado. Verifique se a planilha contém uma coluna com "Chamado", "Ticket" ou "ID". Colunas encontradas: ' + headers.join(', '));
+                return;
+            }
+
+            if (exigirGrupoOriginal && grupoOriginalCol === -1) {
+                showError('Não foi possível identificar a coluna "Grupo Original". Verifique se a planilha contém essa coluna ou desmarque a opção "Incluir apenas linhas com Grupo Original preenchido". Colunas encontradas: ' + headers.join(', '));
+                return;
+            }
+
+            // Mostrar informações sobre as colunas detectadas
+            const infoMsg = `Colunas detectadas: Analista="${headers[analistaCol]}" (coluna ${analistaCol + 1}), Chamado="${headers[chamadoCol]}" (coluna ${chamadoCol + 1})${lojaCol !== -1 ? `, Loja="${headers[lojaCol]}" (coluna ${lojaCol + 1})` : ', Loja não encontrada'}${grupoOriginalCol !== -1 ? `, Grupo Original="${headers[grupoOriginalCol]}" (coluna ${grupoOriginalCol + 1})` : ', Grupo Original não encontrado'}${tipoChamadoCol !== -1 ? `, Tipo Chamado="${headers[tipoChamadoCol]}" (coluna ${tipoChamadoCol + 1})` : ', Tipo Chamado não encontrado'}`;
+            console.log(infoMsg);
+            
+            if (tipoChamadoCol === -1) {
+                console.warn('Aviso: Coluna de Tipo de Chamado não encontrada. A análise de tipos será limitada.');
+            }
+
+            // Processar dados - FILTRAR APENAS LINHAS COM VALOR EM "GRUPO ORIGINAL" E ANALISTAS PERMITIDOS
+            const analystData = {};
+            const lojasData = {};
+            const allLojas = new Set();
+            const chamadosList = [];
+            let linhasFiltradas = 0;
+            let linhasIgnoradas = 0;
+            let analistasIgnorados = 0;
+
+            for (let i = 1; i < currentSheetData.length; i++) {
+                const row = currentSheetData[i];
+                const grupoOriginal = (grupoOriginalCol !== -1) ? (row[grupoOriginalCol] || '').toString().trim() : '';
+                
+                // FILTRAR: Processar apenas linhas que têm valor na coluna "Grupo Original" (se a opção estiver marcada)
+                if (exigirGrupoOriginal && !grupoOriginal) {
+                    linhasIgnoradas++;
+                    continue;
+                }
+
+                const analista = (row[analistaCol] || '').toString().trim();
+                const chamado = (row[chamadoCol] || '').toString().trim();
+                const loja = lojaCol !== -1 ? (row[lojaCol] || '').toString().trim() : 'Não informado';
+                const tipoChamado = tipoChamadoCol !== -1 ? (row[tipoChamadoCol] || '').toString().trim() : 'Não informado';
+                const resumo = resumoCol !== -1 ? (row[resumoCol] || '').toString().trim() : '';
+                const nome = nomeCol !== -1 ? (row[nomeCol] || '').toString().trim() : '';
+                const dataAberturaRaw = dataAberturaCol !== -1 ? (row[dataAberturaCol] || '').toString().trim() : '';
+                const dataFechamentoRaw = dataFechamentoCol !== -1 ? (row[dataFechamentoCol] || '').toString().trim() : '';
+                const status = statusCol !== -1 ? (row[statusCol] || '').toString().trim() : '';
+                const dataUltimaReaberturaRaw = dataUltimaReaberturaCol !== -1 ? (row[dataUltimaReaberturaCol] || '').toString().trim() : '';
+                const dataUltimaAcaoRaw = dataUltimaAcaoCol !== -1 ? (row[dataUltimaAcaoCol] || '').toString().trim() : '';
+
+                if (!analista || !chamado) {
+                    linhasIgnoradas++;
+                    continue;
+                }
+
+                // FILTRAR: Processar apenas analistas da lista permitida (comparação case-insensitive)
+                const analistaNormalizado = analista.trim();
+                const analistaEncontrado = analistasPermitidos.find(a => 
+                    a.toLowerCase().trim() === analistaNormalizado.toLowerCase()
+                );
+                
+                if (!analistaEncontrado) {
+                    analistasIgnorados++;
+                    continue;
+                }
+                
+                // Usar o nome exato da lista para padronização
+                const analistaPadronizado = analistaEncontrado;
+
+                linhasFiltradas++;
+
+                // Dados por analista (usar nome padronizado)
+                if (!analystData[analistaPadronizado]) {
+                    analystData[analistaPadronizado] = {
+                        chamados: [],
+                        lojas: new Set()
+                    };
+                }
+
+                analystData[analistaPadronizado].chamados.push({
+                    id: chamado,
+                    loja: loja,
+                    tipoChamado: tipoChamado
+                });
+
+                // Dados por loja
+                if (!lojasData[loja]) {
+                    lojasData[loja] = [];
+                }
+                lojasData[loja].push({
+                    id: chamado,
+                    analista: analistaPadronizado,
+                    tipoChamado: tipoChamado
+                });
+
+                const weekKey = parseDateToWeekKey(dataAberturaRaw);
+                const monthKey = parseDateToMonthKey(dataAberturaRaw);
+                const dataFechRef = dataFechamentoRaw || dataAberturaRaw;
+                const weekKeyFechamento = parseDateToWeekKey(dataFechRef);
+                const monthKeyFechamento = parseDateToMonthKey(dataFechRef);
+                chamadosList.push({
+                    id: chamado,
+                    analista: analistaPadronizado,
+                    loja: loja,
+                    tipoChamado: tipoChamado,
+                    resumo: resumo || 'Não informado',
+                    nome: nome || 'Não informado',
+                    status: status,
+                    dataUltimaReaberturaRaw: dataUltimaReaberturaRaw,
+                    dataUltimaAcaoRaw: dataUltimaAcaoRaw,
+                    dataAberturaRaw: dataAberturaRaw,
+                    dataFechamentoRaw: dataFechamentoRaw,
+                    weekKey: weekKey,
+                    monthKey: monthKey,
+                    weekKeyFechamento: weekKeyFechamento,
+                    monthKeyFechamento: monthKeyFechamento
+                });
+
+                if (loja && loja !== 'Não informado') {
+                    analystData[analistaPadronizado].lojas.add(loja);
+                    allLojas.add(loja);
+                }
+            }
+
+            allLojasData = lojasData;
+            allChamadosData = chamadosList;
+
+            // Mostrar informações sobre o filtro aplicado
+            console.log(exigirGrupoOriginal ? 'Filtro aplicado: Apenas linhas com "Grupo Original" preenchido e analistas permitidos' : 'Filtro aplicado: Todos os registros (Grupo Original opcional) e analistas permitidos');
+            console.log(`Linhas processadas: ${linhasFiltradas}, Linhas ignoradas: ${linhasIgnoradas}, Analistas ignorados: ${analistasIgnorados}`);
+            
+            if (linhasFiltradas === 0) {
+                showError('Nenhum registro encontrado com os critérios selecionados e analista na lista permitida. Verifique a planilha ou desmarque "Incluir apenas linhas com Grupo Original preenchido".');
+                return;
+            }
+
+            // Exibir relatório (passar se exige Grupo Original para mensagem no painel)
+            displayDashboard(analystData, allLojas.size, linhasFiltradas, linhasIgnoradas + analistasIgnorados, exigirGrupoOriginal);
+        }
+
+        function displayDashboard(analystData, totalLojas, linhasFiltradas = 0, linhasIgnoradas = 0, exigirGrupoOriginal = true) {
+            // Salvar todos os dados
+            allAnalystData = analystData;
+            selectedAnalyst = '';
+            selectedLoja = '';
+
+            const reportPanel = document.getElementById('reportPanel');
+            
+            // Mostrar informação sobre os filtros aplicados
+            const filterInfo = document.getElementById('filterInfo');
+            const filterInfoText = document.getElementById('filterInfoText');
+            if (linhasFiltradas > 0) {
+                const analistasEncontrados = Object.keys(analystData).length;
+                const textoGrupo = exigirGrupoOriginal ? ' com "Grupo Original" preenchido' : ' (todos os registros, Grupo Original opcional)';
+                filterInfo.style.display = 'block';
+                filterInfoText.innerHTML = `<strong>Filtros ativos:</strong> Apenas ${analistasEncontrados} analista(s) permitido(s)${textoGrupo} (${linhasFiltradas} registros processados${linhasIgnoradas > 0 ? `, ${linhasIgnoradas} ignorados` : ''})`;
+            }
+            
+            // Preencher filtros
+            populateFilters(analystData);
+
+            const weekSet = new Set();
+            allChamadosData.forEach(c => {
+                if (c.weekKey) weekSet.add(c.weekKey);
+                if (c.weekKeyFechamento) weekSet.add(c.weekKeyFechamento);
+            });
+            allWeeks = Array.from(weekSet).sort().map(key => ({ key, label: key.replace('-S', ' - Semana ') }));
+
+            const monthSet = new Set();
+            allChamadosData.forEach(c => {
+                if (c.monthKey) monthSet.add(c.monthKey);
+                if (c.monthKeyFechamento) monthSet.add(c.monthKeyFechamento);
+            });
+            const monthNames = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+            allMonths = Array.from(monthSet).sort().map(key => {
+                const [y, m] = key.split('-');
+                return { key, label: `${monthNames[parseInt(m,10)-1]}/${y}` };
+            });
+
+            const w1 = document.getElementById('week1Select');
+            const w2 = document.getElementById('week2Select');
+            w1.innerHTML = '<option value="">Selecione</option>';
+            w2.innerHTML = '<option value="">Selecione</option>';
+            allWeeks.forEach(w => {
+                w1.appendChild(new Option(w.label, w.key));
+                w2.appendChild(new Option(w.label, w.key));
+            });
+            const wt1 = document.getElementById('weekTopResumo1');
+            const wt2 = document.getElementById('weekTopResumo2');
+            if (wt1) { wt1.innerHTML = '<option value="">Selecione a 1ª semana</option>'; allWeeks.forEach(w => wt1.appendChild(new Option(w.label, w.key))); }
+            if (wt2) { wt2.innerHTML = '<option value="">Selecione a 2ª semana</option>'; allWeeks.forEach(w => wt2.appendChild(new Option(w.label, w.key))); }
+
+            const m1 = document.getElementById('monthTopResumo1');
+            const m2 = document.getElementById('monthTopResumo2');
+            if (m1) { m1.innerHTML = '<option value="">Selecione o 1º mês</option>'; allMonths.forEach(m => m1.appendChild(new Option(m.label, m.key))); }
+            if (m2) { m2.innerHTML = '<option value="">Selecione o 2º mês</option>'; allMonths.forEach(m => m2.appendChild(new Option(m.label, m.key))); }
+
+            const periodoWeek = document.getElementById('periodoAbertosEncerrados');
+            const periodoMonth = document.getElementById('periodoAbertosEncerradosMes');
+            if (periodoWeek) { periodoWeek.innerHTML = ''; allWeeks.forEach(w => periodoWeek.appendChild(new Option(w.label, w.key))); }
+            if (periodoMonth) { periodoMonth.innerHTML = '<option value="">Selecione um mês</option>'; allMonths.forEach(m => periodoMonth.appendChild(new Option(m.label, m.key))); }
+
+            const periodoUsuariosWeek = document.getElementById('periodoTop10UsuariosSemana');
+            const periodoUsuariosMonth = document.getElementById('periodoTop10UsuariosMes');
+            if (periodoUsuariosWeek) { periodoUsuariosWeek.innerHTML = '<option value="">Todos os períodos</option>'; allWeeks.forEach(w => periodoUsuariosWeek.appendChild(new Option(w.label, w.key))); }
+            if (periodoUsuariosMonth) { periodoUsuariosMonth.innerHTML = '<option value="">Todos os períodos</option>'; allMonths.forEach(m => periodoUsuariosMonth.appendChild(new Option(m.label, m.key))); }
+
+            // Atualizar todas as visualizações
+            updateAllVisualizations();
+
+            reportPanel.style.display = 'block';
+            reportPanel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function populateFilters(analystData) {
+            const analistasOrdenados = Object.keys(analystData).sort();
+            // Filtro de analistas (select)
+            const analystFilter = document.getElementById('analystFilter');
+            analystFilter.innerHTML = '<option value="">Todos os Analistas</option>';
+            analistasOrdenados.forEach(analista => {
+                const option = document.createElement('option');
+                option.value = analista;
+                const nomeExibicao = analista === ANALISTA_EM_FILA ? `${analista} (em fila)` : analista;
+                option.textContent = `${nomeExibicao} (${analystData[analista].chamados.length})`;
+                analystFilter.appendChild(option);
+            });
+
+            // Lista de checkboxes de analistas
+            const container = document.getElementById('analystCheckboxes');
+            if (container) {
+                container.innerHTML = '';
+                analistasOrdenados.forEach(analista => {
+                    const qtd = analystData[analista].chamados.length;
+                    const nomeExibicao = analista === ANALISTA_EM_FILA ? `${analista} (em fila)` : analista;
+                    const label = document.createElement('label');
+                    label.className = 'analyst-cb-item';
+                    label.innerHTML = `<input type="checkbox" class="analyst-cb" value="${escapeHtml(analista)}" checked> <span>${escapeHtml(nomeExibicao)} (${qtd})</span>`;
+                    label.querySelector('input').addEventListener('change', () => updateAllVisualizations());
+                    container.appendChild(label);
+                });
+            }
+
+            // Filtro de lojas (quantidade = registros da planilha)
+            const lojaFilter = document.getElementById('lojaFilter');
+            lojaFilter.innerHTML = '<option value="">Todas as Lojas</option>';
+            Object.keys(allLojasData).sort().forEach(loja => {
+                if (loja && loja !== 'Não informado') {
+                    const option = document.createElement('option');
+                    option.value = loja;
+                    option.textContent = `${loja} (${(allLojasData[loja] || []).length})`;
+                    lojaFilter.appendChild(option);
+                }
+            });
+        }
+
+        function clearFilters() {
+            document.getElementById('analystFilter').value = '';
+            document.getElementById('lojaFilter').value = '';
+            selectedAnalyst = '';
+            selectedLoja = '';
+            selectAllAnalysts(true);
+        }
+
+        function selectAllAnalysts(checked) {
+            document.querySelectorAll('.analyst-cb').forEach(cb => { cb.checked = checked; });
+            updateAllVisualizations();
+        }
+
+        function applyAnalystFilterFromSelect() {
+            const v = document.getElementById('analystFilter').value;
+            if (!v) {
+                selectAllAnalysts(true);
+                return;
+            }
+            document.querySelectorAll('.analyst-cb').forEach(cb => {
+                cb.checked = (cb.value === v);
+            });
+        }
+
+        function getFilteredData() {
+            let filteredChamados = allChamadosData;
+
+            // Aplicar filtro por analistas selecionados (checkboxes)
+            const selected = getSelectedAnalysts();
+            if (selected.length > 0) {
+                const set = new Set(selected);
+                filteredChamados = filteredChamados.filter(c => set.has(c.analista));
+            }
+
+            // Aplicar filtro de loja
+            if (selectedLoja) {
+                filteredChamados = filteredChamados.filter(c => c.loja === selectedLoja);
+            }
+
+            return filteredChamados;
+        }
+
+        function getSelectedAnalysts() {
+            const checkboxes = document.querySelectorAll('.analyst-cb:checked');
+            return Array.from(checkboxes).map(cb => cb.value);
+        }
+
+        function updateAllVisualizations() {
+            selectedAnalysts = getSelectedAnalysts();
+            selectedLoja = document.getElementById('lojaFilter').value;
+
+            const filteredChamados = getFilteredData();
+            
+            // Atualizar KPIs
+            updateKPIs(filteredChamados);
+            // Tabela de chamados por analista
+            updateAnalystTable(filteredChamados);
+            // Temas mais atendidos por analista (Resumo)
+            updateTemasPorAnalista(filteredChamados);
+            // Top 10 Resumo
+            updateTopResumo(filteredChamados);
+            // Comparação de semanas
+            updateComparacaoSemanas();
+            // Evolução Abertos vs Encerrados
+            updateAbertosVsEncerrados(filteredChamados);
+            // Top 10 usuários que mais abriram chamados
+            updateTop10Usuarios(filteredChamados);
+            // Atualizar gráficos
+            updateCharts(filteredChamados);
+            updatePainelAguardandoSemInteracaoDiaAbertura(filteredChamados);
+        }
+
+        function updatePainelAguardandoSemInteracaoDiaAbertura(chamados) {
+            const el = document.getElementById('kpiAguardandoSemInteracaoDiaAbertura');
+            const tbody = document.getElementById('aguardandoSemInteracaoDiaAberturaBody');
+            if (!el) return;
+            const lista = getChamadosAguardandoAtendimentoPainel(chamados);
+            el.textContent = lista.length;
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            const ordenados = [...lista].sort((a, b) => String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
+            ordenados.forEach(c => {
+                const idChamado = (c.id || '').toString().trim();
+                const aberturaTxt = formatDateTimeDisplay(c.dataAberturaRaw);
+                const ultimaTxt = formatDateTimeDisplay(c.dataUltimaAcaoRaw);
+                const comp = compareUltimaAcaoVsAberturaLabel(c);
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td title="${escapeHtml(idChamado)}">${escapeHtml(idChamado)}</td><td title="${escapeHtml(aberturaTxt)}">${escapeHtml(aberturaTxt)}</td><td title="${escapeHtml(ultimaTxt)}">${escapeHtml(ultimaTxt)}</td><td title="${escapeHtml(comp)}">${escapeHtml(comp)}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Contagem por registro (linha da planilha): cada linha da coluna Chamado conta como 1 chamado, alinhado à contagem exibida na planilha
+        function updateKPIs(chamados) {
+            const analistas = new Set(chamados.map(c => c.analista));
+            // T.I. FR = chamados em fila (aguardando); demais = chamados atendidos
+            const chamadosEmFilaTIFR = chamados.filter(c => c.analista === ANALISTA_EM_FILA);
+            const chamadosAtendidos = chamados.filter(c => c.analista !== ANALISTA_EM_FILA);
+            const analistasAtendentes = new Set(chamadosAtendidos.map(c => c.analista));
+
+            const nomesUnicos = new Set(
+                chamados.map(c => (c.nome || '').toString().trim()).filter(n => n && n !== 'Não informado')
+            );
+
+            const kpiLabel = document.getElementById('kpiTotalChamadosLabel');
+            if (kpiLabel) kpiLabel.textContent = analistasAtendentes.size > 0
+                ? `Chamados Atendidos (${analistasAtendentes.size} analista${analistasAtendentes.size > 1 ? 's' : ''})`
+                : 'Chamados Atendidos pelos Analistas';
+
+            document.getElementById('kpiTotalChamados').textContent = chamadosAtendidos.length;
+            document.getElementById('kpiTotalAnalistas').textContent = analistas.size;
+            document.getElementById('kpiTotalLojas').textContent = nomesUnicos.size;
+            document.getElementById('kpiMediaAnalista').textContent = analistasAtendentes.size > 0 ? (chamadosAtendidos.length / analistasAtendentes.size).toFixed(1) : '0';
+            const elEmFila = document.getElementById('kpiChamadosEmFila');
+            if (elEmFila) elEmFila.textContent = chamadosEmFilaTIFR.length;
+            // Chamados reabertos = coluna "Data Última Reabertura" preenchida (dentro dos analistas e loja selecionados)
+            const chamadosReabertos = chamados.filter(c => (c.dataUltimaReaberturaRaw || '').toString().trim() !== '');
+            const elReabertos = document.getElementById('kpiChamadosReabertos');
+            if (elReabertos) elReabertos.textContent = chamadosReabertos.length;
+        }
+
+        function updatePainelFilaTIFRPorResumo() {
+            const tbody = document.getElementById('totalPorResumoFilaBody');
+            if (!tbody) return;
+            const chamados = getFilteredData();
+            const chamadosFilaTIFR = chamados.filter(c => c.analista === ANALISTA_EM_FILA);
+            const porResumo = {};
+            chamadosFilaTIFR.forEach(c => {
+                const tema = (c.resumo || 'Não informado').toString().trim();
+                porResumo[tema] = (porResumo[tema] || 0) + 1;
+            });
+            const sortedResumo = Object.entries(porResumo).sort((a, b) => b[1] - a[1]);
+            tbody.innerHTML = '';
+            sortedResumo.forEach(([tema, total]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td title="${escapeHtml(tema)}">${escapeHtml(tema.length > 80 ? tema.substring(0, 80) + '…' : tema)}</td><td>${total}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateReabertosPorAnalistaPanel() {
+            const tbody = document.getElementById('reabertosPorAnalistaBody');
+            if (!tbody) return;
+            const chamados = getFilteredData();
+            const reabertos = chamados.filter(c => (c.dataUltimaReaberturaRaw || '').toString().trim() !== '');
+            const porAnalista = {};
+            reabertos.forEach(c => { porAnalista[c.analista] = (porAnalista[c.analista] || 0) + 1; });
+            const sorted = Object.entries(porAnalista).sort((a, b) => b[1] - a[1]);
+            tbody.innerHTML = '';
+            const analistasDisponiveis = new Set(sorted.map(([analista]) => analista));
+            sorted.forEach(([analista, qtd]) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td><button type="button" class="btn btn-link" data-analista-reabertos="${escapeHtml(analista)}" style="padding:0; border:none; background:none; color:#2f5be6; cursor:pointer; font:inherit; text-decoration:underline;">${escapeHtml(analista)}</button></td><td>${qtd}</td>`;
+                tbody.appendChild(tr);
+            });
+
+            tbody.querySelectorAll('[data-analista-reabertos]').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const analista = this.getAttribute('data-analista-reabertos') || '';
+                    if (!analista) return;
+                    selectedReabertosAnalista = analista;
+                    updateReabertosEvolucaoChartForAnalista(analista);
+                });
+            });
+
+            if (selectedReabertosAnalista && analistasDisponiveis.has(selectedReabertosAnalista)) {
+                updateReabertosEvolucaoChartForAnalista(selectedReabertosAnalista);
+            } else {
+                selectedReabertosAnalista = null;
+                clearReabertosEvolucaoChart();
+            }
+        }
+
+        function clearReabertosEvolucaoChart() {
+            const wrap = document.getElementById('reabertosEvolucaoWrap');
+            const title = document.getElementById('reabertosEvolucaoTitle');
+            if (wrap) wrap.style.display = 'none';
+            if (title) title.textContent = 'Evolucao de chamados reabertos';
+            if (chartReabertosEvolucao) {
+                chartReabertosEvolucao.destroy();
+                chartReabertosEvolucao = null;
+            }
+        }
+
+        function updateReabertosEvolucaoChartForAnalista(analista) {
+            const wrap = document.getElementById('reabertosEvolucaoWrap');
+            const title = document.getElementById('reabertosEvolucaoTitle');
+            const canvas = document.getElementById('chartReabertosEvolucaoAnalista');
+            if (!wrap || !title || !canvas) return;
+
+            const chamados = getFilteredData();
+            const reabertosAnalista = chamados.filter(c => {
+                const isReaberto = (c.dataUltimaReaberturaRaw || '').toString().trim() !== '';
+                return isReaberto && c.analista === analista;
+            });
+
+            const porDia = {};
+            reabertosAnalista.forEach(c => {
+                const d = parseRawToDate(c.dataUltimaReaberturaRaw);
+                if (!d) return;
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                porDia[key] = (porDia[key] || 0) + 1;
+            });
+
+            const datasOrdenadas = Object.keys(porDia).sort((a, b) => a.localeCompare(b));
+            const labels = datasOrdenadas.map(key => {
+                const [y, m, d] = key.split('-');
+                return `${d}/${m}/${y}`;
+            });
+            const valores = datasOrdenadas.map(key => porDia[key]);
+            let acumulado = 0;
+            const acumuladoSerie = valores.map(v => {
+                acumulado += v;
+                return acumulado;
+            });
+
+            if (chartReabertosEvolucao) {
+                chartReabertosEvolucao.destroy();
+                chartReabertosEvolucao = null;
+            }
+
+            wrap.style.display = 'block';
+            title.textContent = `Evolucao de chamados reabertos - ${analista}`;
+
+            if (labels.length === 0) return;
+
+            chartReabertosEvolucao = new Chart(canvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Reabertos por dia',
+                        data: valores,
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        backgroundColor: 'rgba(102, 126, 234, 0.15)',
+                        borderWidth: 2,
+                        tension: 0.25,
+                        fill: true,
+                        yAxisID: 'y'
+                    }, {
+                        label: 'Acumulado',
+                        data: acumuladoSerie,
+                        borderColor: 'rgba(46, 204, 113, 1)',
+                        backgroundColor: 'rgba(46, 204, 113, 0)',
+                        borderWidth: 2,
+                        tension: 0.2,
+                        fill: false,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { display: true } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 }, title: { display: true, text: 'Reabertos por dia' } },
+                        y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, ticks: { stepSize: 1 }, title: { display: true, text: 'Acumulado' } }
+                    }
+                }
+            });
+        }
+
+        function updateAnalystTable(chamados) {
+            // Tabela: apenas analistas que atendem (exclui T.I. FR)
+            const analystCounts = {};
+            chamados.forEach(c => {
+                if (c.analista === ANALISTA_EM_FILA) return;
+                analystCounts[c.analista] = (analystCounts[c.analista] || 0) + 1;
+            });
+            const naFilaPorAnalista = {};
+            chamados.forEach(c => {
+                if (c.analista === ANALISTA_EM_FILA) return;
+                if (!(c.dataFechamentoRaw || '').toString().trim()) {
+                    naFilaPorAnalista[c.analista] = (naFilaPorAnalista[c.analista] || 0) + 1;
+                }
+            });
+            lastAnalystTableData = Object.keys(analystCounts).map(analista => ({
+                analista,
+                qtd: analystCounts[analista],
+                naFila: naFilaPorAnalista[analista] || 0
+            }));
+            renderAnalystTableSorted();
+        }
+
+        function renderAnalystTableSorted() {
+            const tbody = document.getElementById('analystCountBody');
+            if (!tbody) return;
+            const col = analystTableSort.column;
+            const dir = analystTableSort.dir;
+            const prop = col === 'quantidade' ? 'qtd' : col;
+            const sorted = [...lastAnalystTableData].sort((a, b) => {
+                let va = a[prop], vb = b[prop];
+                if (prop === 'analista') return dir * (String(va).localeCompare(String(vb)));
+                return dir * ((Number(va) || 0) - (Number(vb) || 0));
+            });
+            tbody.innerHTML = '';
+            sorted.forEach(({ analista, qtd, naFila }) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${escapeHtml(analista)}</td><td>${qtd}</td><td>${naFila}</td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function setupAnalystTableSort() {
+            document.querySelectorAll('#analystCountTable .sortable-th').forEach(th => {
+                th.addEventListener('click', function() {
+                    const key = this.getAttribute('data-sort');
+                    if (analystTableSort.column === key) analystTableSort.dir *= -1;
+                    else { analystTableSort.column = key; analystTableSort.dir = key === 'analista' ? 1 : -1; }
+                    renderAnalystTableSorted();
+                });
+            });
+        }
+
+        function updateTemasPorAnalista(chamados) {
+            const container = document.getElementById('temasPorAnalistaContainer');
+            if (!container) return;
+
+            const TOP_N = 10;
+            const maxResumoLen = 60;
+
+            const porAnalista = {};
+            chamados.forEach(c => {
+                const nome = c.analista;
+                const resumo = (c.resumo || 'Não informado').toString().trim();
+                if (!porAnalista[nome]) porAnalista[nome] = {};
+                porAnalista[nome][resumo] = (porAnalista[nome][resumo] || 0) + 1;
+            });
+
+            container.innerHTML = '';
+            const analistasOrdenados = Object.keys(porAnalista).sort((a, b) => {
+                const totalA = Object.values(porAnalista[a]).reduce((s, n) => s + n, 0);
+                const totalB = Object.values(porAnalista[b]).reduce((s, n) => s + n, 0);
+                return totalB - totalA;
+            });
+
+            analistasOrdenados.forEach(analista => {
+                const resumos = porAnalista[analista];
+                const topResumos = Object.entries(resumos)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, TOP_N);
+
+                const card = document.createElement('div');
+                card.className = 'analyst-card temas-analista-card';
+                const totalChamados = Object.values(resumos).reduce((s, n) => s + n, 0);
+                const nomeCard = analista === ANALISTA_EM_FILA ? `${analista} (em fila)` : analista;
+                card.innerHTML = `
+                    <div class="analyst-header">
+                        <span class="analyst-name">${escapeHtml(nomeCard)}</span>
+                        <span class="analyst-count">${totalChamados} chamados</span>
+                    </div>
+                    <div class="temas-list"></div>
+                `;
+                const listEl = card.querySelector('.temas-list');
+                topResumos.forEach(([texto, qtd]) => {
+                    const displayText = texto.length > maxResumoLen ? texto.substring(0, maxResumoLen) + '…' : texto;
+                    const item = document.createElement('div');
+                    item.className = 'tema-item';
+                    item.title = texto;
+                    item.innerHTML = `<span class="tema-texto">${escapeHtml(displayText)}</span><span class="tema-count">${qtd}</span>`;
+                    listEl.appendChild(item);
+                });
+                container.appendChild(card);
+            });
+        }
+
+        function setTop10Mode(mode) {
+            top10Mode = mode;
+            const btnS = document.getElementById('btnTop10Semanal');
+            const btnM = document.getElementById('btnTop10Mensal');
+            const weekFilters = document.getElementById('top10WeekFilters');
+            const monthFilters = document.getElementById('top10MonthFilters');
+            if (btnS) btnS.classList.toggle('active', mode === 'semanal');
+            if (btnM) btnM.classList.toggle('active', mode === 'mensal');
+            if (weekFilters) weekFilters.style.display = mode === 'semanal' ? 'flex' : 'none';
+            if (monthFilters) monthFilters.style.display = mode === 'mensal' ? 'flex' : 'none';
+            updateTopResumo(getFilteredData());
+        }
+
+        function setAbertosEncerradosMode(mode) {
+            abertosEncerradosMode = mode;
+            const btnS = document.getElementById('btnAbertosEncerradosSemanal');
+            const btnM = document.getElementById('btnAbertosEncerradosMensal');
+            const weekFilters = document.getElementById('abertosEncerradosWeekFilters');
+            const monthFilters = document.getElementById('abertosEncerradosMonthFilters');
+            if (btnS) btnS.classList.toggle('active', mode === 'semanal');
+            if (btnM) btnM.classList.toggle('active', mode === 'mensal');
+            if (weekFilters) weekFilters.style.display = mode === 'semanal' ? 'flex' : 'none';
+            if (monthFilters) monthFilters.style.display = mode === 'mensal' ? 'flex' : 'none';
+            updateAbertosVsEncerrados(getFilteredData());
+        }
+
+        function setTop10UsuariosMode(mode) {
+            top10UsuariosMode = mode;
+            const btnS = document.getElementById('btnTop10UsuariosSemanal');
+            const btnM = document.getElementById('btnTop10UsuariosMensal');
+            const weekFilters = document.getElementById('top10UsuariosWeekFilters');
+            const monthFilters = document.getElementById('top10UsuariosMonthFilters');
+            if (btnS) btnS.classList.toggle('active', mode === 'semanal');
+            if (btnM) btnM.classList.toggle('active', mode === 'mensal');
+            if (weekFilters) weekFilters.style.display = mode === 'semanal' ? 'flex' : 'none';
+            if (monthFilters) monthFilters.style.display = mode === 'mensal' ? 'flex' : 'none';
+            updateTop10Usuarios(getFilteredData());
+        }
+
+        function updateTop10Usuarios(chamados) {
+            const container = document.getElementById('top10UsuariosContainer');
+            const msgEl = document.getElementById('top10UsuariosMsg');
+            if (!container) return;
+            if (msgEl) { msgEl.style.display = 'none'; msgEl.textContent = ''; }
+
+            const isWeek = top10UsuariosMode === 'semanal';
+            const periodoSelect = isWeek ? document.getElementById('periodoTop10UsuariosSemana') : document.getElementById('periodoTop10UsuariosMes');
+            const selectedKey = periodoSelect ? periodoSelect.value : '';
+
+            const keyAbertura = isWeek ? 'weekKey' : 'monthKey';
+
+            let chamadosPeriodo = chamados;
+            if (selectedKey) {
+                chamadosPeriodo = chamados.filter(c => c[keyAbertura] === selectedKey);
+            }
+
+            if (chamadosPeriodo.length === 0 && msgEl && selectedKey) {
+                msgEl.textContent = 'Nenhum chamado encontrado para o período selecionado. Tente selecionar "Todos os períodos".';
+                msgEl.style.display = 'block';
+                container.innerHTML = '';
+                return;
+            }
+
+            const TOP_N_USUARIOS = 10;
+            const TOP_N_RESUMOS = 8;
+            const maxResumoLen = 50;
+
+            const porUsuario = {};
+            chamadosPeriodo.forEach(c => {
+                const usuario = (c.nome || 'Não informado').toString().trim();
+                const resumo = (c.resumo || 'Não informado').toString().trim();
+                if (!porUsuario[usuario]) porUsuario[usuario] = { total: 0, resumos: {} };
+                porUsuario[usuario].total++;
+                porUsuario[usuario].resumos[resumo] = (porUsuario[usuario].resumos[resumo] || 0) + 1;
+            });
+
+            const topUsuarios = Object.entries(porUsuario)
+                .filter(([nome]) => nome && nome !== 'Não informado')
+                .sort((a, b) => b[1].total - a[1].total)
+                .slice(0, TOP_N_USUARIOS);
+
+            if (topUsuarios.length === 0) {
+                if (msgEl) {
+                    msgEl.textContent = 'Nenhum usuário (coluna Nome) informado nos chamados deste período. Verifique se a coluna "Nome" está preenchida na planilha.';
+                    msgEl.style.display = 'block';
+                }
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = '';
+            topUsuarios.forEach(([usuario, dados]) => {
+                const topResumos = Object.entries(dados.resumos)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, TOP_N_RESUMOS);
+
+                const card = document.createElement('div');
+                card.className = 'analyst-card temas-analista-card';
+                card.innerHTML = `
+                    <div class="analyst-header">
+                        <span class="analyst-name">${escapeHtml(usuario)}</span>
+                        <span class="analyst-count">${dados.total} chamados</span>
+                    </div>
+                    <div class="temas-list"></div>
+                `;
+                const listEl = card.querySelector('.temas-list');
+                topResumos.forEach(([texto, qtd]) => {
+                    const displayText = texto.length > maxResumoLen ? texto.substring(0, maxResumoLen) + '…' : texto;
+                    const item = document.createElement('div');
+                    item.className = 'tema-item';
+                    item.title = texto;
+                    item.innerHTML = `<span class="tema-texto">${escapeHtml(displayText)}</span><span class="tema-count">${qtd}</span>`;
+                    listEl.appendChild(item);
+                });
+                container.appendChild(card);
+            });
+        }
+
+        function updateAbertosVsEncerrados(chamados) {
+            const canvas = document.getElementById('chartAbertosVsEncerrados');
+            const infoEl = document.getElementById('abertosEncerradosInfo');
+            if (!canvas) return;
+            if (chartAbertosVsEncerrados) { chartAbertosVsEncerrados.destroy(); chartAbertosVsEncerrados = null; }
+
+            const isWeek = abertosEncerradosMode === 'semanal';
+            const periodoSelect = isWeek ? document.getElementById('periodoAbertosEncerrados') : document.getElementById('periodoAbertosEncerradosMes');
+            const selectedKeys = isWeek && periodoSelect && periodoSelect.multiple
+                ? Array.from(periodoSelect.selectedOptions).map(o => o.value).filter(Boolean)
+                : (periodoSelect && periodoSelect.value ? [periodoSelect.value] : []);
+
+            const keyAbertura = isWeek ? 'weekKey' : 'monthKey';
+            const keyFechamento = isWeek ? 'weekKeyFechamento' : 'monthKeyFechamento';
+            const list = isWeek ? allWeeks : allMonths;
+
+            const temFechamento = chamados.some(c => c[keyFechamento]);
+            if (!temFechamento && infoEl) {
+                infoEl.style.display = 'block';
+                infoEl.innerHTML = '⚠️ Coluna "Data Fechamento" não encontrada na planilha. Exibindo apenas chamados encerrados (usando data de abertura como referência). Para a comparação completa, adicione as colunas "Data Abertura" e "Data Fechamento".';
+            } else if (infoEl) {
+                infoEl.style.display = 'none';
+            }
+
+            let labels, dadosAbertos, dadosEncerrados;
+            const chamadosAtendentes = chamados.filter(c => c.analista !== ANALISTA_EM_FILA);
+            if (selectedKeys.length > 0) {
+                const keySet = new Set(selectedKeys);
+                const chamadosPeriodo = chamadosAtendentes.filter(c =>
+                    keySet.has(c[keyAbertura]) || keySet.has(c[keyFechamento])
+                );
+                const analystSet = new Set(chamadosPeriodo.map(c => c.analista));
+                const analysts = Array.from(analystSet).sort();
+                labels = analysts;
+                dadosAbertos = analysts.map(a =>
+                    chamadosAtendentes.filter(c => c.analista === a && keySet.has(c[keyAbertura])).length
+                );
+                dadosEncerrados = analysts.map(a =>
+                    chamadosAtendentes.filter(c => c.analista === a && keySet.has(c[keyFechamento])).length
+                );
+            } else {
+                const periodSet = new Set();
+                chamadosAtendentes.forEach(c => {
+                    if (c[keyAbertura]) periodSet.add(c[keyAbertura]);
+                    if (c[keyFechamento]) periodSet.add(c[keyFechamento]);
+                });
+                const periodosParaExibir = Array.from(periodSet).sort().map(key => ({
+                    key,
+                    label: (list.find(x => x.key === key) || {}).label || key
+                }));
+                if (periodosParaExibir.length === 0) return;
+                labels = periodosParaExibir.map(p => p.label);
+                dadosAbertos = periodosParaExibir.map(p =>
+                    chamadosAtendentes.filter(c => c[keyAbertura] === p.key).length
+                );
+                dadosEncerrados = periodosParaExibir.map(p =>
+                    chamadosAtendentes.filter(c => c[keyFechamento] === p.key).length
+                );
+            }
+
+            if (!labels || labels.length === 0) return;
+
+            chartAbertosVsEncerrados = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            label: 'Chamados Abertos',
+                            data: dadosAbertos,
+                            backgroundColor: 'rgba(52, 152, 219, 0.8)',
+                            borderColor: 'rgba(52, 152, 219, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: 'Chamados Encerrados',
+                            data: dadosEncerrados,
+                            backgroundColor: 'rgba(46, 204, 113, 0.8)',
+                            borderColor: 'rgba(46, 204, 113, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+        }
+
+        function updateTopResumo(chamados) {
+            const canvas = document.getElementById('chartTopResumoSemana');
+            if (!canvas) return;
+            if (chartTopResumoSemana) { chartTopResumoSemana.destroy(); chartTopResumoSemana = null; }
+
+            const isWeek = top10Mode === 'semanal';
+            const key1 = isWeek ? (document.getElementById('weekTopResumo1') || {}).value : (document.getElementById('monthTopResumo1') || {}).value;
+            const key2 = isWeek ? (document.getElementById('weekTopResumo2') || {}).value : (document.getElementById('monthTopResumo2') || {}).value;
+            const keyField = isWeek ? 'weekKey' : 'monthKey';
+            const list = isWeek ? allWeeks : allMonths;
+
+            const c1 = key1 ? chamados.filter(c => c[keyField] === key1) : [];
+            const c2 = key2 ? chamados.filter(c => c[keyField] === key2) : [];
+            const label1 = key1 ? (list.find(x => x.key === key1) || {}).label || key1 : '';
+            const label2 = key2 ? (list.find(x => x.key === key2) || {}).label || key2 : '';
+
+            const maxLabelLen = 55;
+
+            function getTop10Resumos(arr) {
+                const counts = {};
+                arr.forEach(c => { const r = c.resumo || 'Não informado'; counts[r] = (counts[r] || 0) + 1; });
+                return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            }
+
+            const twoPeriods = key1 && key2;
+            let labels, datasets, fullTexts;
+
+            if (twoPeriods) {
+                const top1 = getTop10Resumos(c1);
+                const top2 = getTop10Resumos(c2);
+                const resumoSet = new Set([...top1.map(([r]) => r), ...top2.map(([r]) => r)]);
+                const resumos = Array.from(resumoSet);
+                const count1 = resumos.map(r => c1.filter(c => (c.resumo || 'Não informado') === r).length);
+                const count2 = resumos.map(r => c2.filter(c => (c.resumo || 'Não informado') === r).length);
+                fullTexts = resumos;
+                labels = resumos.map(t => t.length > maxLabelLen ? t.substring(0, maxLabelLen) + '...' : t);
+                datasets = [
+                    { label: label1, data: count1, backgroundColor: 'rgba(102, 126, 234, 0.8)', borderColor: 'rgba(102, 126, 234, 1)', borderWidth: 1 },
+                    { label: label2, data: count2, backgroundColor: 'rgba(46, 204, 113, 0.8)', borderColor: 'rgba(46, 204, 113, 1)', borderWidth: 1 }
+                ];
+            } else {
+                const source = c1.length ? c1 : c2.length ? c2 : chamados;
+                const top10 = getTop10Resumos(source);
+                if (top10.length === 0) return;
+                fullTexts = top10.map(([t]) => t);
+                labels = top10.map(([text]) => text.length > maxLabelLen ? text.substring(0, maxLabelLen) + '...' : text);
+                const data = top10.map(([, count]) => count);
+                const colors = generateColors(top10.length);
+                datasets = [{ label: 'Chamados', data: data, backgroundColor: colors, borderColor: colors.map(c => c.replace('0.8', '1')), borderWidth: 1 }];
+            }
+
+            if (!labels.length) return;
+
+            chartTopResumoSemana = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: { labels, datasets },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: datasets.length > 1 },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: (ctx) => {
+                                    if (fullTexts && fullTexts[ctx.dataIndex] && fullTexts[ctx.dataIndex].length > maxLabelLen)
+                                        return 'Resumo: ' + fullTexts[ctx.dataIndex];
+                                    return null;
+                                }
+                            }
+                        }
+                    },
+                    scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function updateComparacaoSemanas() {
+            const week1 = document.getElementById('week1Select').value;
+            const week2 = document.getElementById('week2Select').value;
+            const filteredChamados = getFilteredData();
+            const ctx = document.getElementById('chartComparacaoSemanas');
+            const variationPanel = document.getElementById('variationPanel');
+            if (!ctx) return;
+
+            if (chartComparacaoSemanas) { chartComparacaoSemanas.destroy(); chartComparacaoSemanas = null; }
+
+            const chamadosAtendidos = filteredChamados.filter(c => c.analista !== ANALISTA_EM_FILA);
+            const c1 = week1 ? chamadosAtendidos.filter(c => c.weekKey === week1) : [];
+            const c2 = week2 ? chamadosAtendidos.filter(c => c.weekKey === week2) : [];
+            const total1 = c1.length;
+            const total2 = c2.length;
+            const label1 = week1 ? (allWeeks.find(w => w.key === week1) || {}).label || week1 : 'Semana 1';
+            const label2 = week2 ? (allWeeks.find(w => w.key === week2) || {}).label || week2 : 'Semana 2';
+
+            if (variationPanel) {
+                if (week1 || week2) {
+                    variationPanel.classList.add('show');
+                    document.getElementById('variationLabel1').textContent = label1 || '—';
+                    document.getElementById('variationValue1').textContent = total1;
+                    document.getElementById('variationLabel2').textContent = label2 || '—';
+                    document.getElementById('variationValue2').textContent = total2;
+                    const deltaEl = document.getElementById('variationDelta');
+                    const pctEl = document.getElementById('variationPct');
+                    if (week1 && week2) {
+                        const delta = total2 - total1;
+                        const pct = total1 > 0 ? ((delta / total1) * 100).toFixed(1) : (total2 > 0 ? '100' : '0');
+                        deltaEl.textContent = (delta >= 0 ? '+' : '') + delta;
+                        deltaEl.className = 'variation-value ' + (delta > 0 ? 'positive' : delta < 0 ? 'negative' : '');
+                        pctEl.textContent = '(' + (delta >= 0 ? '+' : '') + pct + '%)';
+                    } else {
+                        deltaEl.textContent = '—';
+                        deltaEl.className = 'variation-value';
+                        pctEl.textContent = '';
+                    }
+                } else {
+                    variationPanel.classList.remove('show');
+                }
+            }
+
+            if (!week1 && !week2) return;
+
+            const analystSet = new Set();
+            c1.forEach(c => analystSet.add(c.analista));
+            c2.forEach(c => analystSet.add(c.analista));
+            const analysts = Array.from(analystSet).sort();
+            const counts1 = analysts.map(a => c1.filter(c => c.analista === a).length);
+            const counts2 = analysts.map(a => c2.filter(c => c.analista === a).length);
+
+            let labels;
+            const datasets = [];
+            if (analysts.length > 0) {
+                labels = analysts;
+                if (week1) datasets.push({
+                    label: label1,
+                    data: counts1,
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 1
+                });
+                if (week2) datasets.push({
+                    label: label2,
+                    data: counts2,
+                    backgroundColor: 'rgba(46, 204, 113, 0.8)',
+                    borderColor: 'rgba(46, 204, 113, 1)',
+                    borderWidth: 1
+                });
+            } else {
+                labels = week1 && week2 ? [label1, label2] : [label1 || label2];
+                const totals = [week1 ? c1.length : 0, week2 ? c2.length : 0];
+                if (labels.length === 1) totals[0] = week1 ? c1.length : c2.length;
+                datasets.push({
+                    label: 'Total de chamados',
+                    data: totals,
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 1
+                });
+            }
+
+            chartComparacaoSemanas = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: datasets.length > 1 } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+        }
+
+        function updateCharts(chamados) {
+            // Gráficos de analistas: apenas atendentes (exclui T.I. FR = em fila)
+            const analystCounts = {};
+            chamados.forEach(c => {
+                if (c.analista === ANALISTA_EM_FILA) return;
+                analystCounts[c.analista] = (analystCounts[c.analista] || 0) + 1;
+            });
+
+            const sortedAnalysts = Object.entries(analystCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10); // Top 10
+
+            // Gráfico de barras - Analistas
+            if (chartAnalistas) chartAnalistas.destroy();
+            const ctxAnalistas = document.getElementById('chartAnalistas').getContext('2d');
+            chartAnalistas = new Chart(ctxAnalistas, {
+                type: 'bar',
+                data: {
+                    labels: sortedAnalysts.map(a => a[0]),
+                    datasets: [{
+                        label: 'Chamados',
+                        data: sortedAnalysts.map(a => a[1]),
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: true }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+
+            // Gráfico de pizza
+            if (chartPizza) chartPizza.destroy();
+            const ctxPizza = document.getElementById('chartPizza').getContext('2d');
+            const colors = generateColors(sortedAnalysts.length);
+            chartPizza = new Chart(ctxPizza, {
+                type: 'doughnut',
+                data: {
+                    labels: sortedAnalysts.map(a => a[0]),
+                    datasets: [{
+                        data: sortedAnalysts.map(a => a[1]),
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right' },
+                        tooltip: { enabled: true }
+                    }
+                }
+            });
+
+            // Chamados sem Data de Fechamento (coluna vazia ou sem informação)
+            const chamadosSemFechamento = chamados.filter(c => !(c.dataFechamentoRaw || '').toString().trim());
+            const elSemFechamento = document.getElementById('chamadosSemDataFechamento');
+            if (elSemFechamento) elSemFechamento.textContent = chamadosSemFechamento.length;
+
+        }
+
+        function generateColors(count) {
+            const colors = [];
+            const baseColors = [
+                'rgba(102, 126, 234, 0.8)',
+                'rgba(118, 75, 162, 0.8)',
+                'rgba(52, 152, 219, 0.8)',
+                'rgba(46, 204, 113, 0.8)',
+                'rgba(241, 196, 15, 0.8)',
+                'rgba(231, 76, 60, 0.8)',
+                'rgba(155, 89, 182, 0.8)',
+                'rgba(26, 188, 156, 0.8)',
+                'rgba(230, 126, 34, 0.8)',
+                'rgba(149, 165, 166, 0.8)'
+            ];
+            for (let i = 0; i < count; i++) {
+                colors.push(baseColors[i % baseColors.length]);
+            }
+            return colors;
+        }
+
+        function exportToJSON() {
+            if (!currentSheetData) {
+                showError('Por favor, selecione uma aba primeiro');
+                return;
+            }
+
+            const headers = currentSheetData[0];
+            const jsonData = [];
+
+            for (let i = 1; i < currentSheetData.length; i++) {
+                const row = currentSheetData[i];
+                const obj = {};
+                headers.forEach((header, index) => {
+                    obj[header || `Coluna${index + 1}`] = row[index] || '';
+                });
+                jsonData.push(obj);
+            }
+
+            const jsonString = JSON.stringify(jsonData, null, 2);
+            downloadFile(jsonString, `${currentSheetName}.json`, 'application/json');
+        }
+
+        function exportToCSV() {
+            if (!currentSheetData) {
+                showError('Por favor, selecione uma aba primeiro');
+                return;
+            }
+
+            const csv = currentSheetData.map(row => {
+                return row.map(cell => {
+                    const cellValue = cell !== null && cell !== undefined ? cell.toString() : '';
+                    // Escapar aspas e adicionar aspas se necessário
+                    if (cellValue.includes(',') || cellValue.includes('"') || cellValue.includes('\n')) {
+                        return `"${cellValue.replace(/"/g, '""')}"`;
+                    }
+                    return cellValue;
+                }).join(',');
+            }).join('\n');
+
+            downloadFile(csv, `${currentSheetName}.csv`, 'text/csv');
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
+</html>
